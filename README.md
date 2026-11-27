@@ -93,3 +93,40 @@ The document `efficient-deep-learning/course4.pdf` contains the materials for th
 Modify the ResNet-12 architecture to use Depthwise Separable Convolutions or Grouped Convolutions instead of standard convolutions.
 Compare the performance and parameter count of the modified model with the original ResNet-12 model.
 
+
+## 11. Deployment: measure your model on a Raspberry Pi 5
+
+Parameter count is only a proxy. In this part, your model runs on a real embedded target, a Raspberry Pi 5
+(Cortex-A76), and you get back what actually matters there: accuracy on the CIFAR-10 test set, latency
+(one image, one thread), throughput (4 threads), memory used by the model, file size, and where the inference
+time goes, operator by operator.
+
+You only send an ONNX file: no code runs on the board. The board measures one model at a time; submissions wait
+in a queue.
+
+1. Export your trained checkpoint to ONNX (use the architecture arguments of your training run):
+   ```bash
+   python export_onnx.py YOUR_RUN_ID.pt --depth 14 --width 64 -o my-model.onnx
+   ```
+   If you changed `resnet.py` or the way the model is built, adapt `build_model()` in `export_onnx.py`, or call
+   `export_onnx.export(model, "my-model.onnx")` at the end of your own training script.
+
+2. Submit it, with the address and the class code given by the teacher:
+   ```bash
+   export EFFDL_SERVER=ADDRESS_GIVEN_IN_CLASS
+   python submit.py my-model.onnx --group YOUR_GROUP --code CLASS_CODE
+   ```
+   You can also upload the file from the leaderboard web page.
+
+3. Read the leaderboard at the same address. Click on your group to see the details of a submission.
+
+Rules of the measurement:
+
+* Input: float32 images in [0, 1], shape (N, 3, 32, 32), **not normalized**. If you normalize your inputs for
+  training, put the normalization inside the model.
+* Output: logits of shape (N, 10).
+* One self-contained file, 64 MB at most. `submit.py` packs a separate `.data` weight file if there is one.
+* A model is ranked when its accuracy reaches 90 %. Ranked models are sorted by latency.
+
+Things to try: does a model with fewer parameters always run faster? What do grouped or depthwise convolutions
+change on the board? Does a pruned model (many zero weights) run faster? Look at the "where the time goes" table.
