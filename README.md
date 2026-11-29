@@ -111,14 +111,13 @@ in a queue.
    If you changed `resnet.py` or the way the model is built, adapt `build_model()` in `export_onnx.py`, or call
    `export_onnx.export(model, "my-model.onnx")` at the end of your own training script.
 
-2. Submit it, with the address and the class code given by the teacher:
+2. Submit it, with the class code given by the teacher:
    ```bash
-   export EFFDL_SERVER=ADDRESS_GIVEN_IN_CLASS
    python submit.py my-model.onnx --group YOUR_GROUP --code CLASS_CODE
    ```
-   You can also upload the file from the leaderboard web page.
+   You can also upload the file from the leaderboard web page (address below).
 
-3. Read the leaderboard at the same address. Click on your group to see the details of a submission.
+3. Read the leaderboard: https://roustam.tail998fff.ts.net:8443 Click on your group to see the details of a submission.
 
 Rules of the measurement:
 

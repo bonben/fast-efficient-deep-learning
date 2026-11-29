@@ -17,8 +17,8 @@ def calculate_grade(params):
     log_base = np.log(BASE_PARAMS)
 
     # Ratio calculation:
-    # 0.0 means we are at Target (100k) -> Grade 20
-    # 1.0 means we are at Base (11M)   -> Grade 10
+    # 0.0 means we are at Target (80k) -> Grade 20
+    # 1.0 means we are at Base (500k)   -> Grade 10
     ratio = (log_current - log_target) / (log_base - log_target)
 
     # Linear mapping on the log-ratio

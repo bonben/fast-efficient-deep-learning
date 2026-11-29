@@ -142,6 +142,7 @@ def submit():
     if not code:
         return error("submissions are closed", 403)
     if not hmac.compare_digest(request.form.get("code", "").strip().encode(), code.encode()):
+        time.sleep(1)  # slows down guessing
         return error("wrong class code", 403)
     groupe = request.form.get("group", "").strip()
     if not GROUP_RE.match(groupe):

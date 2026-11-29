@@ -47,8 +47,9 @@ Depuis berthier, la page est sur http://192.168.60.227:8000. Deux façons de la 
 
 1. **La Pi reste sur berthier** : `./exposer.sh ouvrir` publie le serveur par Tailscale Funnel et affiche
    l'adresse HTTPS à donner aux étudiants ; `./exposer.sh fermer` la retire. C'est une adresse publique : le
-   code de la classe protège les dépôts, le classement reste lisible par qui a l'adresse. Non essayé : Funnel
-   doit être autorisé sur le tailnet, et le port 8443 doit sortir du réseau de la salle.
+   code de la classe protège les dépôts, le classement reste lisible par qui a l'adresse. Ouvert le 29/11/2026 :
+   https://roustam.tail998fff.ts.net:8443, vérifié par la route Internet. Reste à vérifier sur place que le
+   port 8443 sort du réseau de la salle.
 2. **La Pi est dans la salle**, branchée sur le réseau : les étudiants utilisent `http://<adresse de la Pi>:8000`.
 
 Dans les deux cas, donner l'adresse aux étudiants (`export EFFDL_SERVER=...`) ou la mettre dans

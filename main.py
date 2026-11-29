@@ -77,9 +77,6 @@ def main(args):
     model_onnx, check = simplify(model_onnx)
     onnx.save(model_onnx, "trained-model.onnx")
 
-
-    epochs = 150
-
     summary = torchinfo.summary(model, input_size=(32, 3, 32, 32))
     run.config['total_params'] = summary.total_params
     run.config['mult_add'] = summary.total_mult_adds
@@ -101,6 +98,35 @@ def main(args):
     for epoch in range(epochs):
         train_loss = 0.0
         for i, (images, labels) in enumerate(train_loader):
+            # --- BLOC DE VISUALISATION ---
+# ... dans la boucle for i, (images, labels) ...
+
+    # --- VISUALISATION GRID ---
+            if i == 0:  # Seulement au premier batch
+                import matplotlib.pyplot as plt
+
+                # Nombre d'images à afficher (ex: 8)
+                num_imgs = 8
+
+                # Création d'une grille (2 lignes, 4 colonnes)
+                fig, axes = plt.subplots(2, 4, figsize=(12, 6))
+                axes = axes.flatten()
+
+                for idx, ax in enumerate(axes):
+                    if idx < len(images):
+                        # Récupération et conversion (C, H, W) -> (H, W, C)
+                        img = images[idx].cpu().permute(1, 2, 0)
+
+
+                        ax.imshow(img)
+                        ax.set_title("title", fontsize=8)
+                        ax.axis('off')
+
+                plt.tight_layout()
+                plt.show()
+
+                # De-commentez la ligne suivante pour arrêter le script après l'affichage
+                sys.exit()
             images, labels = images.to(device), labels.to(device)
             optimizer.zero_grad()
             outputs = model(images)

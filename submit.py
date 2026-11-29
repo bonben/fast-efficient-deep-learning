@@ -17,7 +17,7 @@ import urllib.error
 import urllib.request
 import uuid
 
-DEFAULT_SERVER = "http://192.168.60.227:8000"
+DEFAULT_SERVER = "https://roustam.tail998fff.ts.net:8443"
 
 
 def read_model(path):
