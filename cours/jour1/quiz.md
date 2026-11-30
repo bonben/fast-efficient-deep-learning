@@ -2,7 +2,7 @@
 
 Réseau : ResNet-8 de largeur 16 (celui du premier entraînement), 78 042 paramètres, 12,5 millions de MAC.
 Chaque question a son schéma (image `Qn.png`, la page du support) affiché avec la question.
-Les questions sont servies par `quiz/serveur.py` (fichier `quiz/questions.json`).
+Les questions sont servies par le quiz de cours de berthier (`~/Projects/quiz`, jeu `enseirb-2026-jour1`).
 
 ## Q1. Première convolution (3 cartes 32×32 vers 16 cartes 32×32, 3×3, padding 1, sans biais)
 
