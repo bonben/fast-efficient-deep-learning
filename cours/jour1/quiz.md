@@ -1,8 +1,8 @@
-# Questions Wooclap du jour 1 : un ResNet, couche par couche
+# Questions du quiz du jour 1 : un ResNet, couche par couche
 
 Réseau : ResNet-8 de largeur 16 (celui du premier entraînement), 78 042 paramètres, 12,5 millions de MAC.
-Chaque question a son schéma (image `Qn.png`, la page du support) à joindre à la question dans Wooclap.
-Type conseillé : question ouverte à réponse numérique, sauf mention contraire.
+Chaque question a son schéma (image `Qn.png`, la page du support) affiché avec la question.
+Les questions sont servies par `quiz/serveur.py` (fichier `quiz/questions.json`).
 
 ## Q1. Première convolution (3 cartes 32×32 vers 16 cartes 32×32, 3×3, padding 1, sans biais)
 
