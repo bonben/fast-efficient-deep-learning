@@ -155,48 +155,54 @@ class H(BaseHTTPRequestHandler):
         self.envoi("absent", code=404)
 
     def prof(self):
+        """Page de l'enseignant : une liste de blocs ; le navigateur ne remplace que ceux qui changent."""
         k = cle(); qs = questions(); cur = question(ETAT["question"]) if ETAT["question"] else None
-        h = ["<meta http-equiv=refresh content=3>"]
-        actifs = sorted(k for k, t in PRESENTS.items() if time.time() - t < 15)
+        actifs = sorted(a for a, t in PRESENTS.items() if time.time() - t < 15)
+        b = []
         if not cur:   # page d'accueil à projeter : adresse, QR code, participants connectés
             p = os.path.join(ICI, "adresse.txt")
             url = open(p).read().strip() if os.path.exists(p) else ""
             groupes = sorted({g for g, _ in actifs})
-            h.append("<div style='text-align:center'><h1 style='font-size:2rem'>Efficient Deep Learning : quiz</h1>"
-                     f"<p style='font-size:1.9rem;margin:.3em'><b>{html.escape(url)}</b></p>"
-                     "<img src='images/qr.svg' style='width:340px;border:0'>"
-                     "<p class=q>Indiquer votre groupe et votre prénom, puis attendre la première question.</p>"
-                     f"<p class=note style='font-size:1.3rem'><b>{len(actifs)}</b> participant(s) connecté(s)"
+            b.append("<h1 style='font-size:2rem;text-align:center'>Efficient Deep Learning : quiz</h1>")
+            b.append(f"<p style='font-size:1.9rem;margin:.3em;text-align:center'><b>{html.escape(url)}</b></p>")
+            b.append("<p style='text-align:center;margin:0'><img src='images/qr.svg' style='width:340px;height:340px;border:0'></p>")
+            b.append("<p class=q style='text-align:center'>Indiquer votre groupe et votre prénom, puis attendre la première question.</p>")
+            b.append(f"<p class=note style='font-size:1.3rem;text-align:center'><b>{len(actifs)}</b> participant(s) connecté(s)"
                      + (" : " + html.escape(", ".join(f"{g} ({sum(1 for a, _ in actifs if a == g)})" for g in groupes)) if groupes else "")
-                     + f"</p><a href='prof?cle={k}&action=ouvrir&q={qs[0]['id']}'><button>Commencer ({qs[0]['id']})</button></a></div>")
+                     + "</p>")
+            b.append(f"<p style='text-align:center'><a href='prof?cle={k}&action=ouvrir&q={qs[0]['id']}'><button>Commencer ({qs[0]['id']})</button></a></p>")
         else:
-            h.append("<h1>Quiz : pilotage</h1>")
-        if cur:
             r = resume(cur); total = sum(n for _, n, _ in r); montre = ETAT["phase"] == "corrigee"
-            h.append(f"<p class=q><b>{cur['id']}</b> {html.escape(cur['texte'])}</p>")
-            h.append(f"<p class=note>{total} réponse(s) sur {len(actifs)} connecté(s). Phase : {ETAT['phase']}.</p>")
+            b.append("<h1>Quiz : pilotage</h1>")
+            b.append(f"<p class=q><b>{cur['id']}</b> {html.escape(cur['texte'])}</p>")
+            b.append(f"<p class=note>{total} réponse(s) sur {len(actifs)} connecté(s). Phase : {ETAT['phase']}.</p>")
             suiv = next((qs[i + 1]["id"] for i, q in enumerate(qs) if q["id"] == cur["id"] and i + 1 < len(qs)), None)
-            h.append(f"<a href='prof?cle={k}&action=fermee'><button class=sec>Fermer</button></a>"
+            b.append(f"<p><a href='prof?cle={k}&action=fermee'><button class=sec>Fermer</button></a>"
                      f"<a href='prof?cle={k}&action=corrigee'><button>Corriger</button></a>"
                      + (f"<a href='prof?cle={k}&action=ouvrir&q={suiv}'><button>Question suivante ({suiv})</button></a>" if suiv else "")
-                     + f"<a href='prof?cle={k}&action=attente'><button class=sec>Accueil (QR code)</button></a>")
+                     + f"<a href='prof?cle={k}&action=attente'><button class=sec>Accueil (QR code)</button></a></p>")
+            t = ""
             if ETAT["phase"] != "ouverte":
-                h.append("<table>")
                 for lib, n, ok in r[:12]:
-                    h.append(f"<tr><td>{html.escape(str(lib))}</td><td>{n}</td><td><span class='barre {'ok' if ok and montre else ''}'"
-                             f" style='width:{int(300 * n / max(total, 1))}px'></span></td></tr>")
-                h.append("</table>")
-            if montre:
-                rep = cur["choix"][cur["reponse"]] if "choix" in cur else f"{cur['reponse']:,}".replace(",", " ")
-                h.append(f"<p class=note>Réponse : <b>{html.escape(str(rep))}</b> ({html.escape(cur.get('calcul', ''))})</p>")
-            if cur.get("image"):
-                h.append(f"<img src='images/{cur['image']}'>")
-        h.append("<h1>Questions</h1><table>")
-        for q in qs:
-            h.append(f"<tr><td><a href='prof?cle={k}&action=ouvrir&q={q['id']}'><button class=sec>{q['id']}</button></a></td>"
-                     f"<td>{html.escape(q['texte'])}</td></tr>")
-        h.append("</table>")
-        return "".join(h)
+                    t += (f"<tr><td>{html.escape(str(lib))}</td><td>{n}</td><td><span class='barre {'ok' if ok and montre else ''}'"
+                          f" style='width:{int(300 * n / max(total, 1))}px'></span></td></tr>")
+            b.append(f"<table>{t}</table>")
+            rep = cur["choix"][cur["reponse"]] if "choix" in cur else f"{cur['reponse']:,}".replace(",", " ")
+            b.append(f"<p class=note>Réponse : <b>{html.escape(str(rep))}</b> ({html.escape(cur.get('calcul', ''))})</p>" if montre else "<p></p>")
+            b.append(f"<p><img src='images/{cur['image']}'></p>" if cur.get("image") else "<p></p>")
+        liste = "".join(f"<tr><td><a href='prof?cle={k}&action=ouvrir&q={q['id']}'><button class=sec>{q['id']}</button></a></td>"
+                        f"<td>{html.escape(q['texte'])}</td></tr>" for q in qs)
+        b.append(f"<div><h1>Questions</h1><table>{liste}</table></div>")
+        return "".join(b) + """<script>
+setInterval(async()=>{
+  let t; try{t=await (await fetch(location.href)).text()}catch(x){return}
+  const neuf=new DOMParser().parseFromString(t,"text/html").querySelector("main"), vieux=document.querySelector("main");
+  if(!neuf)return;
+  const a=[...vieux.children].filter(e=>e.tagName!=="SCRIPT"), b=[...neuf.children].filter(e=>e.tagName!=="SCRIPT");
+  if(a.length!==b.length){location.reload();return}
+  a.forEach((e,i)=>{if(e.outerHTML!==b[i].outerHTML)e.replaceWith(document.importNode(b[i],true))});
+},2000);
+</script>"""
 
     def do_POST(self):
         if urlparse(self.path).path.rstrip("/") != "/repondre":
