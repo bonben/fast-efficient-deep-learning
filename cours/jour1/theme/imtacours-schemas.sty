@@ -1,0 +1,37 @@
+%% imtacours-schemas.sty
+%% Styles TikZ du theme imtacours. Une couleur = un role (voir README.md) :
+%%   hw   bleu    materiel                 sw    vert   logiciel, espace utilisateur
+%%   kern violet  noyau, mode privilegie   evt   rouge  evenement, interruption, erreur
+%%   cfg  jaune   donnees de configuration, mise en evidence
+%%   labn orange  ce qui releve du TP      ghost blanc, tirets : absent, endormi, a venir
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{imtacours-schemas}[2026/11/10 v1.0 Styles TikZ du theme imtacours]
+\RequirePackage{imtacours-couleurs}
+\RequirePackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,fit,shapes.misc,backgrounds}
+
+\tikzset{
+  box/.style={draw=black, line width=0.6pt, rounded corners=1.5pt, align=center,
+              font=\footnotesize, text=black, minimum height=8mm,
+              inner xsep=2mm, inner ysep=1.3mm, fill=white},
+  hw/.style={box, fill=hwlight, draw=hwdark},
+  sw/.style={box, fill=swlight, draw=swdark},
+  kern/.style={box, fill=kernlight, draw=kerndark},
+  evt/.style={box, fill=alertlight, draw=alertdark},
+  cfg/.style={box, fill=marklight, draw=markdark},
+  labn/.style={box, fill=lablight, draw=labdark},
+  ghost/.style={box, fill=white, draw=black, dashed},
+  % etiquettes
+  lbl/.style={font=\scriptsize, text=black, align=center, inner sep=1mm},
+  art/.style={font=\scriptsize\ttfamily, text=hwdark, inner sep=1mm},
+  % fleches
+  arr/.style={-{Stealth[length=2.4mm, width=1.9mm]}, line width=0.9pt},
+  both/.style={{Stealth[length=2.4mm, width=1.9mm]}-{Stealth[length=2.4mm, width=1.9mm]}, line width=0.9pt},
+  % mise en evidence d'un noeud, cadre de regroupement, frontiere utilisateur / noyau
+  hl/.style={fill=marklight, draw=markdark, line width=1.4pt},
+  grp/.style={draw=black, dashed, line width=0.6pt, rounded corners=2pt, inner sep=3mm},
+  boundary/.style={draw=kerndark, line width=1.4pt},
+  alt/.code args={<#1>#2#3}{\alt<#1>{\pgfkeysalso{#2}}{\pgfkeysalso{#3}}},
+}
+
+\endinput

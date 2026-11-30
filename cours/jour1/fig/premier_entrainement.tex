@@ -1,0 +1,24 @@
+% Premier entraînement : ResNet-8 largeur 16, 30 époques (scripts/premier_entrainement.py)
+\begin{tikzpicture}
+\begin{axis}[
+  name=perte, width=70mm, height=50mm, xmin=1, xmax=30, ymin=0, ymax=2.3,
+  xlabel={époque}, ylabel={perte}, label style={font=\footnotesize},
+  tick label style={font=\scriptsize}, axis lines*=left, ymajorgrids, grid style={Paired-2},
+  legend style={font=\footnotesize, draw=none, at={(0.98,0.98)}, anchor=north east, legend cell align=left},
+]
+\addplot[Paired-1, line width=1.1pt] table[x=epoque, y=perte_train] {fig/premier_entrainement.dat};
+\addplot[Paired-7, line width=1.1pt] table[x=epoque, y=perte_test] {fig/premier_entrainement.dat};
+\legend{entraînement, test}
+\end{axis}
+\begin{axis}[
+  at={(perte.south east)}, anchor=south west, xshift=16mm,
+  width=70mm, height=50mm, xmin=1, xmax=30, ymin=30, ymax=100,
+  xlabel={époque}, ylabel={précision (\%)}, label style={font=\footnotesize},
+  tick label style={font=\scriptsize}, axis lines*=left, ymajorgrids, grid style={Paired-2},
+  legend style={font=\footnotesize, draw=none, at={(0.98,0.04)}, anchor=south east, legend cell align=left},
+]
+\addplot[Paired-1, line width=1.1pt] table[x=epoque, y=prec_train] {fig/premier_entrainement.dat};
+\addplot[Paired-7, line width=1.1pt] table[x=epoque, y=prec_test] {fig/premier_entrainement.dat};
+\legend{entraînement, test}
+\end{axis}
+\end{tikzpicture}

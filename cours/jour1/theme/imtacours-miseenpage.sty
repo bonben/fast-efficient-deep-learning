@@ -1,0 +1,215 @@
+%% imtacours-miseenpage.sty
+%% Mises en page nommees, encarts et petites macros du theme imtacours.
+%% Voir README.md pour la liste et demo.tex pour un exemple de chacune.
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{imtacours-miseenpage}[2026/11/10 v1.0 Mises en page du theme imtacours]
+\RequirePackage{imtacours-couleurs}
+\RequirePackage{graphicx}
+\RequirePackage{tikz}
+\RequirePackage{tcolorbox}
+\tcbuselibrary{skins}
+\RequirePackage{tabularx}
+\RequirePackage{booktabs}
+\RequirePackage{colortbl}
+
+%% ---------------------------------------------------------------------------
+%% Espacements verticaux de la grille
+%% ---------------------------------------------------------------------------
+\newcommand{\gap}{\par\addvspace{3mm}}
+\newcommand{\biggap}{\par\addvspace{6mm}}
+
+%% ---------------------------------------------------------------------------
+%% Colonnes
+%%   \begin{twocols}[part de la colonne gauche][T|c|b] ... \nextcol ... \end{twocols}
+%% La gouttiere est fixe (\imtagutter). Variantes nommees, qui ne changent que
+%% la proportion par defaut et le centrage de la colonne qui porte la figure :
+%%   textfig  : texte a gauche, figure a droite
+%%   figtext  : figure a gauche, texte a droite
+%%   codenote : code a gauche, commentaire a droite
+%% ---------------------------------------------------------------------------
+\newlength{\imta@colA}
+\newlength{\imta@colB}
+\newsavebox{\imta@boxA}
+\newsavebox{\imta@boxB}
+\newcommand{\imta@hookA}{}
+\newcommand{\imta@hookB}{}
+\newcommand{\imta@colalign}{T}
+\newcommand{\imta@setcols}[1]{%
+  \setlength{\imta@colA}{#1\dimexpr\linewidth-\imtagutter\relax}%
+  \setlength{\imta@colB}{\dimexpr\linewidth-\imtagutter-\imta@colA\relax}}
+%% Une colonne commence exactement comme le contenu d'un cadre : une boite vide,
+%% puis le contenu. Texte, encart, code ou schema partent donc de la meme hauteur
+%% qu'ils soient en pleine largeur ou dans une colonne.
+\newcommand{\imta@colstart}[1]{%
+  \begin{minipage}[t]{#1}\vskip\z@\vbox{}\imta@topmark\@minipagefalse\raggedright\ignorespaces}
+\newcommand{\imta@colend}{\par\end{minipage}}
+\newcommand{\imta@colshift}[1]{% decalage vertical de la boite #1 selon l'alignement
+  \@tempdimb=\dimexpr\@tempdima-\ht#1-\dp#1\relax
+  \if c\imta@colalign \@tempdimb=0.5\@tempdimb \else
+  \if b\imta@colalign \else \@tempdimb=\z@ \fi\fi
+  \raise-\@tempdimb\box#1}
+
+\NewDocumentEnvironment{twocols}{O{0.5} O{T}}
+  {\par\imta@setcols{#1}\def\imta@colalign{#2}%
+   \setbox\imta@boxA=\hbox\bgroup\imta@colstart{\imta@colA}\imta@hookA}
+  {\imta@colend\egroup
+   % le haut des colonnes se place sur la ligne de base de ce qui precede
+   \ifdim\prevdepth>-999pt \@tempdimc=\prevdepth \else \@tempdimc=\z@ \fi
+   \nointerlineskip\vskip-\@tempdimc
+   \@tempdima=\dimexpr\ht\imta@boxA+\dp\imta@boxA\relax
+   \ifdim\dimexpr\ht\imta@boxB+\dp\imta@boxB\relax>\@tempdima
+     \@tempdima=\dimexpr\ht\imta@boxB+\dp\imta@boxB\relax \fi
+   \hbox to\linewidth{\imta@colshift\imta@boxA\hfil\imta@colshift\imta@boxB}%
+   \par\prevdepth\z@}
+\newcommand{\nextcol}{\imta@colend\egroup
+  \setbox\imta@boxB=\hbox\bgroup\imta@colstart{\imta@colB}\imta@hookB}
+
+\NewDocumentEnvironment{textfig}{O{0.56} O{T}}
+  {\renewcommand{\imta@hookA}{}\renewcommand{\imta@hookB}{\centering\vskip1.6mm}\begin{twocols}[#1][#2]}
+  {\end{twocols}}
+\NewDocumentEnvironment{figtext}{O{0.44} O{T}}
+  {\renewcommand{\imta@hookA}{\centering\vskip1.6mm}\renewcommand{\imta@hookB}{}\begin{twocols}[#1][#2]}
+  {\end{twocols}}
+\NewDocumentEnvironment{codenote}{O{0.58} O{T}}
+  {\renewcommand{\imta@hookA}{}\renewcommand{\imta@hookB}{}\begin{twocols}[#1][#2]}
+  {\end{twocols}}
+
+%% ---------------------------------------------------------------------------
+%% Figures
+%%   \fig[options includegraphics]{fichier}   : bornee a la largeur de la colonne
+%%                                               et a la hauteur utile du cadre
+%%   \source{texte}                            : note de source, poussee en bas du cadre
+%%   \figsource{texte}                         : note de source sous une figure, dans une colonne
+%%   \fullfigure[options]{fichier}{source}     : figure pleine largeur avec sa source
+%% ---------------------------------------------------------------------------
+\newcommand{\fig}[2][]{%
+  \includegraphics[width=\linewidth, height=\imtabodyheight, keepaspectratio, #1]{#2}}
+\newcommand{\source}[1]{%
+  \par\vskip 0pt plus 1filll
+  {\scriptsize\color{black}\raggedright #1\par}}
+\newcommand{\figsource}[1]{% note de source sous une figure, dans une colonne
+  \par\vspace{1.5mm}{\scriptsize\color{black}\raggedright #1\par}}
+\newcommand{\fullfigure}[3][]{%
+  {\centering
+   \includegraphics[width=\linewidth, height=\dimexpr\imtabodyheight-9mm\relax, keepaspectratio, #1]{#2}\par}%
+  \source{#3}}
+
+%% ---------------------------------------------------------------------------
+%% Texte : phrase d'accroche et remarque secondaire
+%% ---------------------------------------------------------------------------
+\newcommand{\lead}[1]{{\large #1\par}\vspace{2.5mm}}
+\newcommand{\aside}[1]{%
+  \par\vspace{1.5mm}%
+  \begin{tcolorbox}[enhanced, sharp corners, frame hidden, boxrule=0pt, colback=white,
+      borderline west={0.6mm}{0pt}{structlight}, left=2.6mm, right=0mm, top=0.2mm, bottom=0.2mm,
+      before skip=0mm, after skip=1.5mm, fontupper=\small, colupper=black, halign=flush left]
+    #1
+  \end{tcolorbox}}
+
+%% ---------------------------------------------------------------------------
+%% Encarts
+%%   infobox  {Titre}  bleu   : definition, rappel            (aussi : block)
+%%   alertbox {Titre}  rouge  : piege, limite                 (aussi : alertblock)
+%%   okbox    {Titre}  vert   : ce qui marche, bon usage      (aussi : exampleblock)
+%%   labbox   {Titre}  orange : ce que l'etudiant fera en TP
+%%   keybox            bleu plein, texte blanc : a retenir
+%% Le titre peut etre vide : \begin{infobox}{}.
+%% ---------------------------------------------------------------------------
+\tcbset{
+  imta/box/.style 2 args={
+    enhanced, sharp corners, frame hidden, boxrule=0pt,
+    colback=#2, colupper=black, fontupper=\small, halign=flush left,
+    borderline west={1.1mm}{0pt}{#1},
+    left=3.4mm, right=2.4mm, top=1.8mm, bottom=1.8mm,
+    imta/skips,
+  },
+  imta/skips/.style={
+    before={\imta@blockskip\nointerlineskip\lineskip\z@skip\noindent},
+    after={\par\nointerlineskip\addvspace{\imtablocksep}},
+  },
+}
+\newcommand{\imta@boxtitle}[1]{%
+  \if\relax\detokenize{#1}\relax\else
+    {\normalsize\bfseries #1\par}\vspace{0.9mm}%
+  \fi}
+\newtcolorbox{imta@tcb}[3][]{imta/box={#2}{#3}, #1}
+
+\newenvironment{infobox}[1]{\begin{imta@tcb}{structdark}{structtint}\imta@boxtitle{#1}}{\end{imta@tcb}}
+\newenvironment{alertbox}[1]{\begin{imta@tcb}{alertdark}{alerttint}\imta@boxtitle{#1}}{\end{imta@tcb}}
+\newenvironment{okbox}[1]{\begin{imta@tcb}{swdark}{swtint}\imta@boxtitle{#1}}{\end{imta@tcb}}
+
+%% Etiquette : texte noir sur aplat de couleur
+\newcommand{\imtatag}[2]{% #1 couleur de fond, #2 texte
+  \begingroup\setlength{\fboxsep}{1.5pt}%
+  \raisebox{0.12ex}{\colorbox{#1}{\fontfamily{qhvc}\fontseries{b}\fontsize{8}{8.5}\selectfont
+    \color{black}\,#2\,}}%
+  \endgroup}
+\newcommand{\labname}{LAB}   % \renewcommand{\labname}{TP} pour un cours en francais
+\newcommand{\labtag}{\imtatag{labdark}{\labname}}
+
+\newenvironment{labbox}[1]{%
+  \begin{imta@tcb}{labdark}{labtint}%
+  \if\relax\detokenize{#1}\relax
+    \labtag\hspace{0.6em}\ignorespaces
+  \else
+    {\labtag\hspace{0.6em}{\normalsize\bfseries #1}\par}\vspace{0.9mm}%
+  \fi}{\end{imta@tcb}}
+%% \lab{texte} : la version en une ligne
+\newcommand{\lab}[1]{\begin{labbox}{}#1\end{labbox}}
+
+\newenvironment{keybox}{%
+  \begin{tcolorbox}[enhanced, sharp corners, frame hidden, boxrule=0pt,
+      colback=structdark, colupper=white, fontupper=\normalsize, halign=flush left,
+      left=3.4mm, right=3.4mm, top=2.2mm, bottom=2.2mm, imta/skips]%
+    \setbeamercolor{item}{fg=white}\renewcommand{\UrlFont}{\color{white}}}
+  {\end{tcolorbox}}
+\newcommand{\keypoint}[1]{\begin{keybox}#1\end{keybox}}
+
+%% Les blocs beamer standard prennent le meme habillage
+\setbeamertemplate{block begin}{\begin{imta@tcb}{structdark}{structtint}\imta@boxtitle{\insertblocktitle}}
+\setbeamertemplate{block end}{\end{imta@tcb}}
+\setbeamertemplate{block alerted begin}{\begin{imta@tcb}{alertdark}{alerttint}\imta@boxtitle{\insertblocktitle}}
+\setbeamertemplate{block alerted end}{\end{imta@tcb}}
+\setbeamertemplate{block example begin}{\begin{imta@tcb}{swdark}{swtint}\imta@boxtitle{\insertblocktitle}}
+\setbeamertemplate{block example end}{\end{imta@tcb}}
+
+%% ---------------------------------------------------------------------------
+%% Avantages et inconvenients
+%%   \begin{proscons} \pro ... \con ... \end{proscons}
+%% ---------------------------------------------------------------------------
+\newcommand{\imta@sign}[2]{% #1 couleur de fond, #2 signe
+  \begingroup\setlength{\fboxsep}{0pt}%
+  \raisebox{-0.1ex}{\colorbox{#1}{\makebox[1.05em]{\rule[-0.22em]{0pt}{1.05em}\bfseries\color{black}#2}}}%
+  \endgroup}
+\newcommand{\protag}{\imta@sign{swlight}{+}}
+\newcommand{\contag}{\imta@sign{alertlight}{$-$}}
+\newenvironment{proscons}
+  {\imta@listtop\begin{list}{}{\setlength{\leftmargin}{1.75em}\setlength{\labelwidth}{1.05em}%
+     \setlength{\labelsep}{0.7em}\setlength{\itemsep}{5pt}\setlength{\parsep}{0pt}%
+     \setlength{\topsep}{4pt}\setlength{\partopsep}{0pt}}\raggedright}
+  {\end{list}}
+\newcommand{\pro}{\item[\protag]}
+\newcommand{\con}{\item[\contag]}
+
+%% ---------------------------------------------------------------------------
+%% Tableau comparatif
+%%   \begin{comparetable}[\small]{l L L L}     ([\small] : option, taille du texte)
+%%     \thead{} & \thead{A} & \thead{B} & \thead{C} \\ \midrule
+%%     \rowhead{Critere} & ... \\ \rowrule
+%%   \end{comparetable}
+%% Colonnes : L = paragraphe aligne a gauche qui se partage la largeur.
+%% ---------------------------------------------------------------------------
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcommand{\thead}[1]{\textbf{#1}}
+\newcommand{\rowhead}[1]{\textbf{#1}}
+\newcommand{\rowrule}{\arrayrulecolor{structlight}\specialrule{0.5pt}{0.6mm}{0.6mm}\arrayrulecolor{structdark}}
+\NewDocumentEnvironment{comparetable}{O{} m +b}
+  {\imta@blockskip\nointerlineskip\noindent\begingroup #1%
+   \renewcommand{\arraystretch}{1.25}\setlength{\tabcolsep}{2.2mm}%
+   \setlength{\heavyrulewidth}{1.2pt}\setlength{\lightrulewidth}{0.8pt}%
+   \arrayrulecolor{structdark}%
+   \begin{tabularx}{\linewidth}{@{}#2@{}}\toprule #3 \bottomrule\end{tabularx}%
+   \endgroup\par\nointerlineskip\addvspace{\imtablocksep}}
+  {}
+
+\endinput

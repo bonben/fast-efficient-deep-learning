@@ -1,0 +1,255 @@
+%% beamerthemeimtacours.sty
+%% Theme beamer pour les cours de Mathieu Leonardon (IMT Atlantique).
+%% Ecrit de zero : aucun theme beamer existant n'est charge.
+%%
+%%   \documentclass[aspectratio=169]{beamer}
+%%   \makeatletter\def\input@path{{theme/}}\makeatother   % si le theme est dans theme/
+%%   \usetheme{imtacours}            % option : [nosections] pour ne pas inserer de page de section
+%%
+%% Fichiers : imtacours-couleurs.sty (palette), imtacours-miseenpage.sty (mises en page et encarts),
+%%            imtacours-code.sty (listings), imtacours-schemas.sty (styles TikZ), logo-imta.pdf.
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{beamerthemeimtacours}[2026/11/10 v1.0 Theme de cours IMT Atlantique]
+
+\newif\ifimta@sectionframes \imta@sectionframestrue
+\DeclareOptionBeamer{nosections}{\imta@sectionframesfalse}
+\ProcessOptionsBeamer
+
+\mode<presentation>
+
+%% ---------------------------------------------------------------------------
+%% Polices : TeX Gyre Heros (sans), sa version etroite grasse pour les titres,
+%% TX Typewriter (chasse fixe, zero barre) pour le code. Toutes dans TeX Live,
+%% compilables avec pdflatex.
+%% ---------------------------------------------------------------------------
+\RequirePackage[T1]{fontenc}
+\RequirePackage{tgheros}
+\renewcommand{\ttdefault}{txtt}
+\newcommand{\imtaheadfont}{\fontfamily{qhvc}\fontseries{b}\selectfont}
+
+\RequirePackage{imtacours-couleurs}
+\RequirePackage{tikz}
+
+%% ---------------------------------------------------------------------------
+%% Grille : marges laterales de 9 mm, bandeau de titre de hauteur fixe, pied de
+%% page de hauteur fixe. Le contenu commence toujours a la meme hauteur.
+%% ---------------------------------------------------------------------------
+\newlength{\imtamargin}      \setlength{\imtamargin}{9mm}
+\newlength{\imtatitleheight} \setlength{\imtatitleheight}{14mm}
+\newlength{\imtagutter}      \setlength{\imtagutter}{6mm}
+\setbeamersize{text margin left=\imtamargin, text margin right=\imtamargin}
+\beamer@centeredfalse   % cadres alignes en haut par defaut ([c] reste possible cadre par cadre)
+
+%% Hauteur utile sous le titre (a utiliser pour borner une figure) : \imtabodyheight
+\newcommand{\imtabodyheight}{\dimexpr\textheight-\imtatitleheight-5.5mm\relax}
+
+%% Repere de debut de contenu. Le contenu d'un cadre et celui d'une colonne commencent
+%% par ce repere (une penalite sans effet) : un encart, un listing, un tableau ou une
+%% liste savent ainsi qu'ils sont en tete et se placent a la hauteur ou commencerait
+%% une ligne de texte. Ailleurs, l'espacement normal entre deux elements s'applique.
+\newcount\imta@toppen \imta@toppen=10017
+\newcommand{\imta@topmark}{\penalty\imta@toppen}
+\newlength{\imtablocksep}    \setlength{\imtablocksep}{3mm}  % entre deux elements
+\newlength{\imta@topblock}   \setlength{\imta@topblock}{1.9mm} % en tete : aligne sur le haut des capitales
+\newcommand{\imta@blockskip}{%
+  \par
+  \ifnum\lastpenalty=\imta@toppen
+    \vskip\imta@topblock
+  \else
+    \addvspace{\imtablocksep}%
+  \fi}
+\preto\beamer@checkframetitle{\imta@topmark}
+
+%% ---------------------------------------------------------------------------
+%% Couleurs beamer : tout vient de la palette
+%% ---------------------------------------------------------------------------
+\setbeamercolor{normal text}{fg=black, bg=white}
+\setbeamercolor{structure}{fg=structdark}
+\setbeamercolor{alerted text}{fg=alertdark}
+\setbeamercolor{example text}{fg=swdark}
+\setbeamercolor{frametitle}{fg=structdark, bg=}
+\setbeamercolor{framesubtitle}{fg=black}
+\setbeamercolor{title}{fg=black}
+\setbeamercolor{subtitle}{fg=structdark}
+\setbeamercolor{author}{fg=black}
+\setbeamercolor{institute}{fg=black}
+\setbeamercolor{date}{fg=black}
+\setbeamercolor{footline}{fg=structdark}
+\setbeamercolor{item}{fg=structdark}
+\setbeamercolor{block title}{fg=black, bg=structtint}
+\setbeamercolor{block body}{fg=black, bg=structtint}
+\setbeamercolor{block title alerted}{fg=black, bg=alerttint}
+\setbeamercolor{block body alerted}{fg=black, bg=alerttint}
+\setbeamercolor{block title example}{fg=black, bg=swtint}
+\setbeamercolor{block body example}{fg=black, bg=swtint}
+
+%% ---------------------------------------------------------------------------
+%% Hierarchie typographique
+%% ---------------------------------------------------------------------------
+\setbeamerfont{frametitle}{size=\Large, family=\imtaheadfont}
+\setbeamerfont{framesubtitle}{size=\normalsize, family=\sffamily, series=\mdseries}
+\setbeamerfont{title}{size=\fontsize{30}{33}, family=\imtaheadfont}
+\setbeamerfont{subtitle}{size=\Large, series=\mdseries}
+\setbeamerfont{author}{size=\normalsize, series=\bfseries}
+\setbeamerfont{institute}{size=\small}
+\setbeamerfont{date}{size=\small}
+\setbeamerfont{footline}{size=\scriptsize}
+\setbeamerfont{enumerate item}{series=\bfseries}
+
+%% ---------------------------------------------------------------------------
+%% Titre de cadre : une ligne, hauteur fixe. Un titre trop long est reduit pour
+%% tenir sur la largeur utile au lieu de passer sur deux lignes.
+%% ---------------------------------------------------------------------------
+\newsavebox{\imta@box}
+\newcommand{\imtafit}[2]{% #1 largeur maximale, #2 contenu
+  \sbox\imta@box{#2}%
+  \ifdim\wd\imta@box>#1\relax
+    \resizebox{#1}{!}{\usebox\imta@box}%
+  \else
+    \usebox\imta@box
+  \fi}
+
+\setbeamertemplate{frametitle}{%
+  \nointerlineskip
+  \vbox to \imtatitleheight{\offinterlineskip
+    \vskip 5.5mm
+    \hbox to \textwidth{%
+      \usebeamerfont{frametitle}\usebeamercolor[fg]{frametitle}%
+      \imtafit{\textwidth}{\strut\insertframetitle
+        \ifx\insertframesubtitle\@empty\else
+          \quad{\usebeamerfont{framesubtitle}\usebeamercolor[fg]{framesubtitle}\insertframesubtitle}%
+        \fi}\hfil}%
+    \vskip 0.3mm
+    \hbox{\color{structdark}\vrule width 14mm height 1.4pt depth 0pt}%
+    \vss}}
+
+%% ---------------------------------------------------------------------------
+%% Pied de page discret : titre court et section a gauche, numero a droite.
+%% ---------------------------------------------------------------------------
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{headline}{}
+\newcommand{\imta@footsection}{%
+  \ifx\insertsection\@empty\else\enspace\textperiodcentered\enspace\insertsection\fi}
+\setbeamertemplate{footline}{%
+  \hbox to \paperwidth{%
+    \hskip\imtamargin
+    \vbox{\hsize=\dimexpr\paperwidth-2\imtamargin\relax
+      \vskip 2.5mm
+      \hbox to \hsize{\usebeamerfont{footline}\usebeamercolor[fg]{footline}%
+        \insertshorttitle\imta@footsection\hfil
+        \insertframenumber\,/\,\inserttotalframenumber}%
+      \vskip 3mm}%
+    \hss}}
+
+%% ---------------------------------------------------------------------------
+%% Listes : puces carrees, retrait court, de l'air entre les points
+%% ---------------------------------------------------------------------------
+\setlength\leftmargini{1.25em}
+\setlength\leftmarginii{1.2em}
+\setlength\leftmarginiii{1.2em}
+\setlength\labelsep{0.55em}
+\setlength\labelwidth{\leftmargini}
+\addtolength\labelwidth{-\labelsep}
+\def\@listi{\leftmargin\leftmargini
+  \topsep 4\p@ \@plus 1\p@ \@minus 2\p@
+  \parsep 0\p@
+  \itemsep 5\p@ \@plus 1\p@ \@minus 2\p@}
+\let\@listI\@listi
+\def\@listii{\leftmargin\leftmarginii
+  \topsep 2.5\p@ \@plus 1\p@ \@minus 1\p@
+  \parsep 0\p@
+  \itemsep 2.5\p@ \@plus 1\p@ \@minus 1\p@}
+\newcommand{\imta@listtop}{\ifvmode\ifnum\lastpenalty=\imta@toppen \vskip-4\p@\fi\fi}
+\AtBeginEnvironment{itemize}{\imta@listtop}
+\AtBeginEnvironment{enumerate}{\imta@listtop}
+\AtBeginEnvironment{description}{\imta@listtop}
+\setbeamertemplate{itemize item}{\raisebox{0.24ex}{\rule{0.8ex}{0.8ex}}}
+\setbeamertemplate{itemize subitem}{\raisebox{0.34ex}{\rule{0.58ex}{0.58ex}}}
+\setbeamertemplate{itemize subsubitem}{\raisebox{0.4ex}{\rule{0.45ex}{0.45ex}}}
+\setbeamertemplate{enumerate item}{\insertenumlabel.}
+\setbeamertemplate{enumerate subitem}{\insertsubenumlabel.}
+\setbeamertemplate{section in toc}[square]
+\setbeamercovered{invisible}
+
+%% Adresses web : meme police que le texte, couleur de structure
+\urlstyle{same}
+\renewcommand{\UrlFont}{\color{structdark}}
+
+%% ---------------------------------------------------------------------------
+%% Page de titre : \titleframe (cadre nu, logo, motif de triangles)
+%% ---------------------------------------------------------------------------
+%% Fichier du logo : cherche comme les .sty (a cote du .tex, puis dans \input@path,
+%% donc dans theme/). A redefinir si besoin : \renewcommand{\imtalogo}{chemin/vers/logo.pdf}.
+\newcommand{\imtalogo}{logo-imta.pdf}
+\IfFileExists{logo-imta.pdf}
+  {\edef\imtalogo{\expandafter\zap@space\@filef@und\@empty}}
+  {\PackageWarning{beamerthemeimtacours}{logo-imta.pdf introuvable}}
+
+\newcommand{\imta@triangles}{%
+  % motif de triangles rectangles, en echo au logo, dans le coin bas droit
+  \fill[structdark] (current page.south east) -- ++(-50mm,0) -- ++(50mm,50mm) -- cycle;
+  \fill[structlight] ([shift={(0,50mm)}]current page.south east) -- ++(-25mm,0) -- ++(25mm,25mm) -- cycle;
+  \fill[structlight] ([shift={(-50mm,0)}]current page.south east) -- ++(-25mm,0) -- ++(25mm,25mm) -- cycle;}
+
+\setbeamertemplate{title page}{%
+  \begin{tikzpicture}[remember picture, overlay]
+    \imta@triangles
+    \node[anchor=north west, inner sep=0pt]
+      at ([shift={(\imtamargin,-8mm)}]current page.north west)
+      {\includegraphics[height=17mm]{\imtalogo}};
+    \node[anchor=west, inner sep=0pt, text width=112mm, align=left]
+      at ([shift={(\imtamargin,2mm)}]current page.west)
+      {{\usebeamerfont{title}\usebeamercolor[fg]{title}\inserttitle\par}%
+       \vskip 2.5mm
+       {\color{structdark}\rule{22mm}{2pt}\par}%
+       \ifx\insertsubtitle\@empty\else
+         \vskip 3mm
+         {\usebeamerfont{subtitle}\usebeamercolor[fg]{subtitle}\insertsubtitle\par}%
+       \fi};
+    \node[anchor=south west, inner sep=0pt, text width=100mm, align=left]
+      at ([shift={(\imtamargin,9mm)}]current page.south west)
+      {{\usebeamerfont{author}\usebeamercolor[fg]{author}\insertauthor\par}%
+       \vskip 1mm
+       {\usebeamerfont{institute}\usebeamercolor[fg]{institute}\insertinstitute
+        \ifx\insertdate\@empty\else\enspace\textperiodcentered\enspace\insertdate\fi\par}};
+  \end{tikzpicture}}
+
+\newcommand{\titleframe}{%
+  \begin{frame}[plain]
+    \titlepage
+  \end{frame}}
+
+%% ---------------------------------------------------------------------------
+%% Page de section : pleine page dans la couleur de structure, texte blanc.
+%% Inseree a chaque \section (option nosections pour l'eviter), ou a la main
+%% avec \sectionframe{Titre}.
+%% ---------------------------------------------------------------------------
+\newcommand{\imta@sectionpage}[2]{% #1 numero (vide possible), #2 titre
+  \begin{frame}[plain]
+    \begin{tikzpicture}[remember picture, overlay]
+      \fill[structdark] (current page.south west) rectangle (current page.north east);
+      \fill[structlight] (current page.south east) -- ++(-34mm,0) -- ++(34mm,34mm) -- cycle;
+      \fill[white] ([shift={(0,34mm)}]current page.south east) -- ++(-17mm,0) -- ++(17mm,17mm) -- cycle;
+      \fill[white] ([shift={(-34mm,0)}]current page.south east) -- ++(-17mm,0) -- ++(17mm,17mm) -- cycle;
+      \node[anchor=west, inner sep=0pt, text width=120mm, align=left]
+        at ([shift={(\imtamargin,3mm)}]current page.west)
+        {\if\relax\detokenize{#1}\relax\else
+           {\imtaheadfont\fontsize{44}{44}\selectfont\color{structlight}#1\par}\vskip 3mm
+         \fi
+         {\color{white}\rule{22mm}{2pt}\par}\vskip 4mm
+         {\imtaheadfont\fontsize{26}{30}\selectfont\color{white}#2\par}};
+    \end{tikzpicture}
+  \end{frame}}
+\newcommand{\sectionframe}[2][]{\imta@sectionpage{#1}{#2}}
+
+\ifimta@sectionframes
+  \AtBeginSection[\imta@sectionpage{}{\insertsection}]{\imta@sectionpage{\thesection}{\insertsection}}
+\fi
+
+\mode<all>
+
+\RequirePackage{imtacours-miseenpage}
+\RequirePackage{imtacours-code}
+\RequirePackage{imtacours-schemas}
+
+\endinput

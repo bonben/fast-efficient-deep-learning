@@ -1,0 +1,49 @@
+%% imtacours-couleurs.sty
+%% Palette Paired (ColorBrewer) et roles semantiques du theme imtacours.
+%% Regle : aucune autre teinte que ces douze couleurs, le noir et le blanc.
+%% Seule tolerance : une teinte eclaircie (suffixe "tint") pour un fond d'encart ou de code.
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{imtacours-couleurs}[2026/11/10 v1.0 Palette Paired et roles du theme imtacours]
+\RequirePackage{xcolor}
+
+\definecolor{Paired-1}{RGB}{31,120,180}
+\definecolor{Paired-2}{RGB}{166,206,227}
+\definecolor{Paired-3}{RGB}{51,160,44}
+\definecolor{Paired-4}{RGB}{178,223,138}
+\definecolor{Paired-5}{RGB}{227,26,28}
+\definecolor{Paired-6}{RGB}{251,154,153}
+\definecolor{Paired-7}{RGB}{255,127,0}
+\definecolor{Paired-8}{RGB}{253,191,111}
+\definecolor{Paired-9}{RGB}{106,61,154}
+\definecolor{Paired-10}{RGB}{202,178,214}
+\definecolor{Paired-11}{RGB}{177,89,40}
+\definecolor{Paired-12}{RGB}{255,255,153}
+
+% Les deux ecritures existent dans les depots de Mathieu : Paired-1 et Paired_1.
+\colorlet{Paired_1}{Paired-1}   \colorlet{Paired_2}{Paired-2}
+\colorlet{Paired_3}{Paired-3}   \colorlet{Paired_4}{Paired-4}
+\colorlet{Paired_5}{Paired-5}   \colorlet{Paired_6}{Paired-6}
+\colorlet{Paired_7}{Paired-7}   \colorlet{Paired_8}{Paired-8}
+\colorlet{Paired_9}{Paired-9}   \colorlet{Paired_10}{Paired-10}
+\colorlet{Paired_11}{Paired-11} \colorlet{Paired_12}{Paired-12}
+
+%% Roles semantiques : \imtarole{nom}{fonce}{clair} definit trois couleurs,
+%%   <nom>dark  : la couleur foncee de la paire (traits, barres, texte de grande taille)
+%%   <nom>light : la couleur claire de la paire (fond de noeud de schema, etiquette)
+%%   <nom>tint  : la couleur claire melangee a du blanc (fond d'encart ou de code, rien d'autre)
+\newcommand{\imtarole}[3]{%
+  \colorlet{#1dark}{#2}%
+  \colorlet{#1light}{#3}%
+  \colorlet{#1tint}{#3!32}}
+
+\imtarole{struct}{Paired-1}{Paired-2}   % structure du theme : titres, puces, filets
+\imtarole{hw}{Paired-1}{Paired-2}       % materiel
+\imtarole{sw}{Paired-3}{Paired-4}       % logiciel, espace utilisateur, avantage
+\imtarole{alert}{Paired-5}{Paired-6}    % alerte, erreur, inconvenient, interruption
+\imtarole{lab}{Paired-7}{Paired-8}      % TP : ce que l'etudiant fera
+\imtarole{kern}{Paired-9}{Paired-10}    % noyau, mode privilegie
+\imtarole{mark}{Paired-11}{Paired-12}   % mise en evidence, donnees de configuration
+\colorlet{marktint}{Paired-12!45}
+\colorlet{codebg}{Paired-2!22}          % fond des listings
+
+\endinput

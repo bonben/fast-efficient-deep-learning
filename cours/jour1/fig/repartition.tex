@@ -1,0 +1,19 @@
+% Part des paramètres et des MAC par étage, ResNet-8 largeur 16 (scripts/complexite.py)
+\begin{tikzpicture}
+\begin{axis}[
+  ybar, bar width=6.5mm, width=84mm, height=52mm,
+  ymin=0, ymax=85, ytick={0,20,40,60,80},
+  ylabel={part du total (\%)}, ylabel style={font=\footnotesize},
+  symbolic x coords={32x32,16x16,8x8,dense}, xtick=data,
+  xticklabels={{étage 1\\32$\times$32},{étage 2\\16$\times$16},{étage 3\\8$\times$8},{couche\\dense}},
+  xticklabel style={font=\scriptsize, align=center}, yticklabel style={font=\scriptsize},
+  enlarge x limits=0.18, axis lines*=left, ymajorgrids, grid style={Paired-2},
+  nodes near coords, nodes near coords style={font=\scriptsize, text=black},
+  point meta=explicit symbolic,
+  legend style={font=\footnotesize, draw=none, at={(0.5,1.03)}, anchor=south, legend columns=2, legend cell align=left, /tikz/every even column/.append style={column sep=3mm}},
+]
+\addplot[fill=Paired-1, draw=Paired-1] table[x=etage, y=part_params, meta=part_params] {fig/repartition.dat};
+\addplot[fill=Paired-7, draw=Paired-7] table[x=etage, y=part_mac, meta=part_mac] {fig/repartition.dat};
+\legend{paramètres, MAC}
+\end{axis}
+\end{tikzpicture}

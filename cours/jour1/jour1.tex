@@ -1,0 +1,745 @@
+% Efficient Deep Learning, ENSEIRB-MATMECA, session de décembre 2026 : support du jour 1.
+% Compilation : latexmk -pdf jour1.tex (thème imtacours dans theme/).
+% Les chiffres viennent de scripts/complexite.py, scripts/premier_entrainement.py
+% et des mesures du banc Raspberry Pi du 27/11/2026 (raspberry/README.md).
+\documentclass[aspectratio=169]{beamer}
+\makeatletter\def\input@path{{theme/}}\makeatother
+\usetheme{imtacours}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\renewcommand{\labname}{TP}
+\lstset{language=Python}
+\newcommand{\x}{$\times$}
+\newcommand{\nb}[1]{\textbf{#1}}
+
+\title[Efficient Deep Learning, jour 1]{Efficient Deep Learning}
+\subtitle{Jour 1 : réseaux, entraînement, complexité, déploiement}
+\author{Mathieu Léonardon}
+\institute{IMT Atlantique}
+\date{ENSEIRB-MATMECA, 2 décembre 2026}
+
+\begin{document}
+
+\titleframe
+
+% ===========================================================================
+\begin{frame}
+  \frametitle{Objectifs des trois jours}
+  \begin{comparetable}[\small]{l L}
+    \rowhead{Jour 1} & Rappels sur les réseaux et leur entraînement, sous l'angle de la complexité.
+      Premiers entraînements sur CIFAR-10. Un premier modèle mesuré sur Raspberry Pi. \\ \rowrule
+    \rowhead{Jour 2} & Mieux entraîner à coût d'inférence constant (régularisation, augmentation de données),
+      puis changer l'architecture (factorisation). \\ \rowrule
+    \rowhead{Jour 3} & Compresser un réseau entraîné (élagage, quantification). Bilan sur la cible. \\
+  \end{comparetable}
+  \gap
+  \keypoint{Chaque idée est entraînée sur CIFAR-10, exportée en ONNX, puis mesurée sur la carte.}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Déroulé du jour 1}
+  \begin{comparetable}[\small]{l l L}
+    \thead{Début} & \thead{Durée} & \thead{Contenu} \\
+    \midrule
+    0 h 00 & 30 min & Mise en route, premier entraînement lancé \\ \rowrule
+    0 h 30 & 20 min & Contexte : cible embarquée, grandeurs de complexité \\ \rowrule
+    0 h 50 & 60 min & Rappels : couches, paramètres, opérations. Exercice 1 \\ \rowrule
+    2 h 00 & 50 min & Rappels : entraînement. Lecture des courbes \\ \rowrule
+    3 h 00 & 40 min & ResNet : bloc résiduel, profondeur, largeur. Exercice 2 \\ \rowrule
+    3 h 40 & 40 min & ONNX et banc de mesure \\ \rowrule
+    4 h 30 & 90 min & TP : export ONNX, dépôt sur la Raspberry Pi, exploration \\
+  \end{comparetable}
+\end{frame}
+
+\begin{frame}[fragile]
+  \frametitle{Mise en route}
+  \begin{labbox}{Un entraînement tourne pendant le cours}
+\begin{lstlisting}[style=sh]
+git clone https://github.com/bonben/fast-efficient-deep-learning.git
+cd fast-efficient-deep-learning
+pip install torchinfo wandb onnx onnx-simplifier
+wandb login
+python main.py --depth 8 --width 16 --epochs 30 --batch_size 128
+\end{lstlisting}
+  \end{labbox}
+  \begin{itemize}
+    \item CIFAR-10 est téléchargé au premier lancement (170 Mo).
+    \item Les courbes sont sur Weights \& Biases, projet \texttt{cifar10-challenge}.
+    \item À la fin, les poids sont écrits dans \texttt{<identifiant du run>.pt}.
+  \end{itemize}
+\end{frame}
+
+% ===========================================================================
+\section{Contexte}
+
+\begin{frame}
+  \frametitle{Entraînement et inférence}
+  \begin{twocols}
+    \begin{infobox}{Entraînement}
+      \begin{itemize}
+        \item Une fois, sur GPU
+        \item Des minutes ou des jours
+        \item La précision est l'objectif
+      \end{itemize}
+    \end{infobox}
+  \nextcol
+    \begin{infobox}{Inférence}
+      \begin{itemize}
+        \item Des millions de fois, sur la cible
+        \item Des millisecondes par image
+        \item La précision est une contrainte, le coût est l'objectif
+      \end{itemize}
+    \end{infobox}
+  \end{twocols}
+  \gap
+  \keypoint{Sur une cible embarquée, le temps de calcul, la mémoire et l'énergie sont limités.}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Cible de la semaine : Raspberry Pi 5}
+  \begin{textfig}[0.56][c]
+    \begin{itemize}
+      \item 4 cœurs ARM Cortex-A76 à 2,4 GHz, 8 Go de mémoire, inférence sur CPU
+      \item Un seul exemplaire, relié à un serveur de mesure
+      \item Entrée : un fichier ONNX. Aucun code n'est exécuté sur la carte
+      \item Sortie : précision, latence, débit, mémoire, taille, temps par opérateur
+    \end{itemize}
+  \nextcol
+    \begin{tikzpicture}[node distance=5mm]
+      \node[sw, minimum width=42mm] (pc) {poste de TP : PyTorch, GPU};
+      \node[cfg, minimum width=42mm, below=of pc] (onnx) {fichier \texttt{.onnx}};
+      \node[hw, minimum width=42mm, below=of onnx] (pi) {Raspberry Pi 5 : onnxruntime};
+      \node[labn, minimum width=42mm, below=of pi] (cl) {classement};
+      \draw[arr] (pc) -- node[right, lbl] {export} (onnx);
+      \draw[arr] (onnx) -- node[right, lbl] {dépôt} (pi);
+      \draw[arr] (pi) -- node[right, lbl] {mesure} (cl);
+    \end{tikzpicture}
+  \end{textfig}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Grandeurs de complexité}
+  \begin{comparetable}[\small]{l L l}
+    & \thead{Définition} & \thead{Obtention} \\
+    \midrule
+    \rowhead{Paramètres} & nombre de poids appris & calcul \\ \rowrule
+    \rowhead{MAC} & multiplications-accumulations pour une inférence & calcul \\ \rowrule
+    \rowhead{Latence} & temps pour une image & mesure sur la cible \\ \rowrule
+    \rowhead{Débit} & images par seconde, par lots & mesure sur la cible \\ \rowrule
+    \rowhead{Mémoire} & pic de mémoire vive pendant l'inférence & mesure sur la cible \\
+  \end{comparetable}
+  \keypoint{Paramètres et MAC ne dépendent pas de la cible : ce sont des indicateurs.}
+\end{frame}
+
+% ===========================================================================
+\section{Rappels : un réseau de neurones}
+
+\begin{frame}
+  \frametitle{Réseau de neurones}
+  \lead{Une fonction paramétrée $y = f_W(x)$, composée d'opérateurs simples.}
+  \centering
+  \begin{tikzpicture}[node distance=4.5mm]
+    \node[box] (x) {$x$\\image};
+    \node[hw, right=of x] (c1) {conv.\\$W_1$};
+    \node[sw, right=of c1] (r1) {ReLU};
+    \node[hw, right=of r1] (c2) {conv.\\$W_2$};
+    \node[sw, right=of c2] (r2) {ReLU};
+    \node[kern, right=of r2] (p) {moyenne\\spatiale};
+    \node[hw, right=of p] (d) {dense\\$W_3$};
+    \node[box, right=of d] (y) {$y$\\scores};
+    \foreach \a/\b in {x/c1,c1/r1,r1/c2,c2/r2,r2/p,p/d,d/y} \draw[arr] (\a) -- (\b);
+  \end{tikzpicture}
+  \gap
+  \raggedright
+  \begin{itemize}
+    \item Un réseau est un \textbf{graphe d'opérateurs} ; des tenseurs circulent sur les arêtes.
+    \item Certains opérateurs portent des \textbf{paramètres} $W$, d'autres non.
+    \item Graphe et paramètres décrivent tout le modèle : c'est le contenu d'un fichier ONNX.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Tenseurs et CIFAR-10}
+  \begin{twocols}
+    \begin{infobox}{CIFAR-10}
+      \begin{itemize}
+        \item 60\,000 images couleur, 32\x{}32 pixels
+        \item 10 classes (avion, voiture, oiseau, chat, etc.)
+        \item 50\,000 images d'entraînement, 10\,000 de test
+      \end{itemize}
+    \end{infobox}
+  \nextcol
+    \begin{infobox}{Formes des tenseurs}
+      \begin{itemize}
+        \item Entrée : $(N, 3, 32, 32)$
+        \item Intermédiaire : $(N, C, H, W)$, lot, canaux, hauteur, largeur
+        \item Sortie : $(N, 10)$, un score par classe
+      \end{itemize}
+    \end{infobox}
+  \end{twocols}
+  \gap
+  \begin{itemize}
+    \item La classe prédite est l'indice du score le plus élevé.
+    \item Précision : part des images de test bien classées. Le hasard donne 10\,\%.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Couche dense}
+  \begin{textfig}[0.6]
+    \[ y = W x + b, \qquad x \in \mathbb{R}^{n_e},\quad y \in \mathbb{R}^{n_s} \]
+    \begin{itemize}
+      \item Chaque sortie est une somme pondérée de toutes les entrées.
+      \item \textbf{Paramètres} : $n_e \, n_s + n_s$
+      \item \textbf{MAC} : $n_e \, n_s$
+    \end{itemize}
+    \aside{Dans les ResNet du TP, une seule couche dense, la dernière : 64 entrées et 10 sorties pour le ResNet-8 de largeur 16.}
+  \nextcol
+    \begin{tikzpicture}[x=1mm, y=1mm]
+      \foreach \i in {0,...,4} \node[hw, minimum size=5mm, minimum height=5mm, inner sep=0pt] (e\i) at (0,-\i*8) {};
+      \foreach \j in {0,...,2} \node[sw, minimum size=5mm, minimum height=5mm, inner sep=0pt] (s\j) at (30,-8-\j*8) {};
+      \foreach \i in {0,...,4} \foreach \j in {0,...,2} \draw[line width=0.4pt] (e\i) -- (s\j);
+      \node[lbl] at (0,7) {$n_e$ entrées};
+      \node[lbl] at (30,-1) {$n_s$ sorties};
+    \end{tikzpicture}
+  \end{textfig}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Convolution}
+  \centering
+  \begin{tikzpicture}[x=0.8mm, y=0.8mm]
+    \foreach \k in {3,2,1,0} \draw[draw=hwdark, fill=hwlight, line width=0.6pt] (\k*2,\k*2) rectangle ++(26,26);
+    \draw[draw=markdark, fill=marklight, line width=1.2pt] (8,10) rectangle ++(8,8);
+    \node[lbl] at (16,-5) {entrée : $C_e$ cartes $H \times W$};
+    \foreach \f in {0,1,2} {
+      \foreach \k in {2,1,0} \draw[draw=markdark, fill=marklight, line width=0.6pt] (55+\f*14+\k*1.2,10+\k*1.2) rectangle ++(8,8);
+    }
+    \node[lbl] at (74,1) {$C_s$ filtres $k \times k \times C_e$};
+    \foreach \k in {5,4,3,2,1,0} \draw[draw=swdark, fill=swlight, line width=0.6pt] (118+\k*2,\k*2) rectangle ++(20,20);
+    \draw[draw=markdark, fill=marklight, line width=1.2pt] (124,10) rectangle ++(3,3);
+    \node[lbl] at (133,-5) {sortie : $C_s$ cartes $H_s \times W_s$};
+    \draw[arr] (38,14) -- (51,14);
+    \draw[arr] (100,14) -- (114,14);
+  \end{tikzpicture}
+  \gap
+  \raggedright
+  \begin{itemize}
+    \item Un filtre glisse sur l'entrée : à chaque position, une somme pondérée de $k \times k \times C_e$ valeurs.
+    \item Chaque filtre produit une carte de sortie : $C_s$ filtres, $C_s$ cartes.
+    \item Les poids d'un filtre sont les mêmes à toutes les positions.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Convolution : paramètres et opérations}
+  \begin{twocols}
+    \begin{infobox}{Paramètres (sans biais)}
+      \[ k^2 \, C_e \, C_s \]
+    \end{infobox}
+  \nextcol
+    \begin{infobox}{MAC}
+      \[ k^2 \, C_e \, C_s \, H_s \, W_s \]
+    \end{infobox}
+  \end{twocols}
+  \begin{itemize}
+    \item \textbf{Padding} de 1 avec $k = 3$ : la sortie garde la résolution de l'entrée.
+    \item \textbf{Stride} $s$ : $H_s = H / s$. Un stride de 2 divise les MAC par 4.
+    \item Doubler tous les nombres de canaux multiplie paramètres et MAC par 4.
+  \end{itemize}
+  \gap
+  \keypoint{MAC $=$ paramètres $\times$ nombre de positions de sortie.}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Exercice 1}
+  \lead{Nombre de paramètres et de MAC de chaque couche, sans biais pour les convolutions.}
+  \begin{enumerate}
+    \item Couche dense, 64 entrées, 10 sorties, avec biais.
+    \item Convolution 3\x{}3, 16 canaux vers 32, stride 2, padding 1, entrée $16 \times 32 \times 32$.
+    \item La même convolution avec un stride de 1.
+    \item Convolution 1\x{}1, 16 canaux vers 32, stride 2, entrée $16 \times 32 \times 32$.
+  \end{enumerate}
+  \aside{Les couches 1, 2 et 4 sont dans le ResNet-8 de largeur 16 qui s'entraîne en ce moment.}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Exercice 1 : réponses}
+  \begin{comparetable}[\small]{L l r r}
+    & \thead{Sortie} & \thead{Paramètres} & \thead{MAC} \\
+    \midrule
+    \rowhead{1. Dense 64 vers 10} & $10$ & $64 \times 10 + 10 = 650$ & 640 \\ \rowrule
+    \rowhead{2. Conv 3\x{}3, stride 2} & $32 \times 16 \times 16$ & $9 \times 16 \times 32 = 4\,608$ & 1\,179\,648 \\ \rowrule
+    \rowhead{3. Conv 3\x{}3, stride 1} & $32 \times 32 \times 32$ & 4\,608 & 4\,718\,592 \\ \rowrule
+    \rowhead{4. Conv 1\x{}1, stride 2} & $32 \times 16 \times 16$ & $16 \times 32 = 512$ & 131\,072 \\
+  \end{comparetable}
+  \gap
+  \begin{itemize}
+    \item Couches 1 et 4 : nombre de paramètres voisin, 200 fois plus de MAC pour la convolution.
+    \item Couches 2 et 3 : mêmes paramètres, seule la résolution de sortie change.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Opérateurs sans paramètres, ou presque}
+  \begin{comparetable}[\small]{l L l}
+    & \thead{Rôle} & \thead{Paramètres} \\
+    \midrule
+    \rowhead{ReLU} & $\max(0, x)$, la non-linéarité & 0 \\ \rowrule
+    \rowhead{BatchNorm} & normalise chaque canal ; gain $\gamma$, décalage $\beta$ & $2\,C$ \\ \rowrule
+    \rowhead{Moyenne globale} & une valeur par canal : de $C \times H \times W$ à $C$ & 0 \\ \rowrule
+    \rowhead{Addition} & somme de deux tenseurs de même forme & 0 \\
+  \end{comparetable}
+  \keypoint{Aucun MAC, mais un coût réel : chaque opérateur lit et écrit tout le tenseur.}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Répartition des paramètres et des calculs}
+  \begin{figtext}[0.64]
+    \input{fig/repartition.tex}
+  \nextcol
+    ResNet-8, largeur 16 : 78\,042 paramètres, 12,5 millions de MAC.
+    \begin{itemize}
+      \item \textbf{Paramètres} à la fin : beaucoup de canaux.
+      \item \textbf{Calculs} au début : haute résolution.
+    \end{itemize}
+    \gap
+    \keypoint{Réduire la taille et réduire le temps de calcul ne visent pas les mêmes couches.}
+  \end{figtext}
+\end{frame}
+
+% ===========================================================================
+\section{Rappels : l'entraînement}
+
+\begin{frame}
+  \frametitle{Fonction de perte}
+  \begin{twocols}
+    \begin{infobox}{Softmax : des scores $z$ aux probabilités}
+      \[ p_c = \frac{e^{z_c}}{\sum_j e^{z_j}} \]
+    \end{infobox}
+  \nextcol
+    \begin{infobox}{Entropie croisée, image de classe $c^\star$}
+      \[ \mathcal{L} = -\log p_{c^\star} \]
+    \end{infobox}
+  \end{twocols}
+  \begin{itemize}
+    \item Réseau non entraîné, 10 classes : $\mathcal{L} = -\log(1/10) \approx 2{,}3$. Réponse parfaite : $\mathcal{L} = 0$.
+    \item La perte est dérivable, pas la précision : on optimise l'une, on rapporte l'autre.
+    \item \texttt{nn.CrossEntropyLoss} applique le softmax : le réseau sort des scores bruts (\emph{logits}).
+  \end{itemize}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Descente de gradient stochastique}
+  \[ W \leftarrow W - \eta \, \nabla_W \mathcal{L}_{\text{lot}}(W) \]
+  \begin{itemize}
+    \item Le gradient est estimé sur un \textbf{lot} (\emph{batch}) d'images tirées au hasard.
+    \item $\eta$ est le \textbf{pas d'apprentissage} (\emph{learning rate}).
+    \item Une \textbf{époque} : un passage sur les 50\,000 images, soit 391 mises à jour avec des lots de 128.
+    \item \textbf{Momentum} : la mise à jour suit une moyenne glissante des gradients.
+    \item \textbf{Weight decay} : chaque poids est aussi tiré vers 0 (régularisation, jour 2).
+  \end{itemize}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Rétropropagation}
+  \begin{itemize}
+    \item \textbf{Passe avant} : calcul de la sortie et de la perte. Les tenseurs intermédiaires sont gardés en mémoire.
+    \item \textbf{Passe arrière} : le gradient est propagé de la perte vers l'entrée, opérateur par opérateur (dérivation des fonctions composées).
+    \item Chaque opérateur reçoit le gradient de sa sortie, calcule celui de ses paramètres et celui de son entrée.
+  \end{itemize}
+  \gap
+  \keypoint{Un pas d'entraînement : une passe avant, une passe arrière, une mise à jour des poids.}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Coût de l'entraînement et de l'inférence}
+  \begin{comparetable}[\small]{l L L}
+    & \thead{Inférence} & \thead{Entraînement} \\
+    \midrule
+    \rowhead{Calcul par image} & une passe avant & passes avant et arrière, environ 3 fois plus \\ \rowrule
+    \rowhead{Nombre d'images} & 1 & époques \x{} 50\,000 \\ \rowrule
+    \rowhead{Mémoire} & quelques tenseurs intermédiaires & tous les tenseurs intermédiaires, pour tout le lot \\ \rowrule
+    \rowhead{BatchNorm} & statistiques figées & statistiques du lot \\
+  \end{comparetable}
+  \gap
+  \aside{D'où \texttt{model.train()} et \texttt{model.eval()} : le même réseau ne se comporte pas de la même façon dans les deux modes.}
+\end{frame}
+
+\begin{frame}[fragile]
+  \frametitle{Boucle d'entraînement}
+  \begin{codenote}[0.6]
+\begin{lstlisting}
+for epoch in range(epochs):
+    model.train()
+    for images, labels in train_loader:
+        optimizer.zero_grad()
+        outputs = model(images)
+        loss = criterion(outputs, labels)
+        loss.backward()
+        optimizer.step()
+    scheduler.step()
+    model.eval()
+    with torch.no_grad():
+        ...  # precision sur le jeu de test
+\end{lstlisting}
+  \nextcol
+    \begin{itemize}
+      \item \texttt{model(images)} : passe avant
+      \item \texttt{loss.backward()} : passe arrière
+      \item \texttt{optimizer.step()} : mise à jour des poids
+      \item \texttt{scheduler.step()} : évolution du pas
+    \end{itemize}
+    \aside{Extrait simplifié de \texttt{main.py}.}
+  \end{codenote}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Hyperparamètres de \texttt{main.py}}
+  \begin{comparetable}[\small]{l l L}
+    \thead{Argument} & \thead{Défaut} & \thead{Effet} \\
+    \midrule
+    \texttt{-{}-epochs} & 150 & durée de l'entraînement \\ \rowrule
+    \texttt{-{}-batch\_size} & 32 & bruit du gradient, durée d'une époque, mémoire du GPU \\ \rowrule
+    \texttt{-{}-learning\_rate} & 0,1 & pas initial ; il décroît en cosinus jusqu'à 0 \\ \rowrule
+    \texttt{-{}-momentum} & 0,9 & inertie de la descente de gradient \\ \rowrule
+    \texttt{-{}-weight\_decay} & 5e-4 & force de la régularisation des poids \\ \rowrule
+    \texttt{-{}-depth}, \texttt{-{}-width} & 18, 64 & architecture du ResNet \\
+  \end{comparetable}
+  \gap
+  \aside{Entrées dans $[0, 1]$, sans normalisation : c'est aussi la convention du banc de mesure.}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Premier entraînement : ResNet-8, largeur 16, 30 époques}
+  \centering
+  \input{fig/premier_entrainement.tex}
+  \source{Recette de \texttt{main.py}, lots de 128 : 84,4\,\% sur le jeu de test, 32 s sur une RTX 5090.}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Lecture des courbes}
+  \begin{itemize}
+    \item La perte d'entraînement part de 2,3 environ (le hasard) et décroît régulièrement.
+    \item La courbe de test est \textbf{instable au début} : le pas d'apprentissage est grand.
+    \item Elle se stabilise quand le pas décroît : la précision se lit \textbf{à la fin}.
+    \item Écart entre entraînement et test : 3 points. Ce petit réseau n'apprend pas par cœur.
+  \end{itemize}
+  \gap
+  \begin{labbox}{À comparer avec votre entraînement}
+    Même allure ? Même précision finale, à un point près ? Combien de secondes par époque ?
+  \end{labbox}
+\end{frame}
+
+% ===========================================================================
+\section{ResNet}
+
+\begin{frame}
+  \frametitle{Bloc résiduel}
+  \begin{figtext}[0.46][c]
+    \begin{tikzpicture}[node distance=2.1mm, every node/.append style={minimum height=5.4mm}]
+      \node[box] (x) {$x$};
+      \node[hw, below=of x, minimum width=34mm] (c1) {conv 3\x{}3, BatchNorm};
+      \node[sw, below=of c1, minimum width=34mm] (r1) {ReLU};
+      \node[hw, below=of r1, minimum width=34mm] (c2) {conv 3\x{}3, BatchNorm};
+      \node[kern, below=of c2, minimum width=10mm] (add) {$+$};
+      \node[sw, below=of add, minimum width=34mm] (r2) {ReLU};
+      \draw[arr] (x) -- (c1); \draw[arr] (c1) -- (r1); \draw[arr] (r1) -- (c2);
+      \draw[arr] (c2) -- (add); \draw[arr] (add) -- (r2);
+      \draw[arr] (x.east) -- ++(22mm,0) |- (add.east);
+      \node[lbl, rotate=90] at ($(x.east)+(25mm,-18mm)$) {raccourci};
+    \end{tikzpicture}
+  \nextcol
+    \[ y = \mathrm{ReLU}\big(F(x) + x\big) \]
+    \begin{itemize}
+      \item Le bloc apprend une \textbf{correction} $F(x)$ ajoutée à son entrée.
+      \item Le gradient passe par le raccourci : un réseau profond reste entraînable.
+      \item Si la résolution ou le nombre de canaux change, le raccourci est une convolution 1\x{}1.
+    \end{itemize}
+    \figsource{He et al., CVPR 2016.}
+  \end{figtext}
+\end{frame}
+
+\begin{frame}
+  \frametitle{ResNet du dépôt}
+  \centering
+  \begin{tikzpicture}[node distance=2.3mm, every node/.append style={minimum height=10mm, inner xsep=1.1mm}]
+    \node[box] (x) {image\\32\x{}32};
+    \node[hw, right=of x] (s) {conv\\$w$};
+    \node[hw, right=of s] (e1) {étage 1\\$w$, 32\x{}32};
+    \node[hw, right=of e1] (e2) {étage 2\\$2w$, 16\x{}16};
+    \node[hw, right=of e2] (e3) {étage 3\\$4w$, 8\x{}8};
+    \node[ghost, right=of e3] (e4) {étage 4\\$8w$, 4\x{}4};
+    \node[kern, right=of e4] (p) {moyenne\\globale};
+    \node[hw, right=of p] (d) {dense\\10};
+    \foreach \a/\b in {x/s,s/e1,e1/e2,e2/e3,e3/e4,e4/p,p/d} \draw[arr] (\a) -- (\b);
+  \end{tikzpicture}
+  \gap
+  \raggedright
+  \begin{itemize}
+    \item Un étage : des blocs résiduels de même largeur. D'un étage au suivant, résolution divisée par 2, canaux multipliés par 2.
+    \item \texttt{-{}-width} : $w$, le nombre de canaux du premier étage.
+    \item \texttt{-{}-depth} : 8 (3 étages de 1 bloc), 14 (3 étages de 2 blocs) ou 18 (4 étages de 2 blocs).
+  \end{itemize}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Profondeur et largeur : complexité}
+  \begin{comparetable}[\small]{L r r r r r r}
+    & \multicolumn{2}{c}{\thead{Largeur 16}} & \multicolumn{2}{c}{\thead{Largeur 32}} & \multicolumn{2}{c}{\thead{Largeur 64}} \\
+    & \thead{param.} & \thead{MAC} & \thead{param.} & \thead{MAC} & \thead{param.} & \thead{MAC} \\
+    \midrule
+    \rowhead{ResNet-8} & 78 k & 12,5 M & 309 k & 49,1 M & 1,23 M & 195 M \\ \rowrule
+    \rowhead{ResNet-14} & 175 k & 26,7 M & 697 k & 106 M & 2,78 M & 421 M \\ \rowrule
+    \rowhead{ResNet-18} & 701 k & 35,0 M & 2,80 M & 139 M & 11,2 M & 555 M \\
+  \end{comparetable}
+  \gap
+  \begin{itemize}
+    \item Largeur \x{}2 : paramètres et MAC \x{}4.
+    \item De 14 à 18 couches, un étage de plus en 4\x{}4 : paramètres \x{}4, MAC \x{}1,3.
+  \end{itemize}
+  \source{Calculé par \texttt{cours/jour1/scripts/complexite.py}, BatchNorm comprise.}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Exercice 2}
+  \lead{ResNet-18 de largeur 64 : 11,2 millions de paramètres, 555 millions de MAC.}
+  \begin{enumerate}
+    \item Le dernier étage a 2 blocs à 512 canaux, en 4\x{}4. Combien de paramètres ont ses convolutions ?
+    \item Quelle part des paramètres du réseau ? Quelle part des MAC ?
+    \item Pour réduire la taille du réseau, par quel étage commencer ? Et pour sa latence ?
+  \end{enumerate}
+  \aside{Le premier bloc de l'étage passe de 256 à 512 canaux avec un stride de 2 ; son raccourci est une convolution 1\x{}1.}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Exercice 2 : réponses}
+  \begin{enumerate}
+    \item Une convolution 3\x{}3 de 256 vers 512 canaux (1\,179\,648), trois de 512 vers 512 ($3 \times 2\,359\,296$),
+          un raccourci 1\x{}1 (131\,072). Total : \textbf{8\,388\,608}.
+    \item \textbf{75\,\%} des paramètres. Chaque poids sert à 16 positions : 134 millions de MAC, \textbf{24\,\%} du total.
+    \item La taille se joue dans le dernier étage. Les MAC sont répartis à peu près également entre les quatre étages.
+  \end{enumerate}
+  \gap
+  \keypoint{Doubler les canaux en divisant la résolution par 2 : mêmes MAC, 4 fois plus de paramètres.}
+\end{frame}
+
+% ===========================================================================
+\section{ONNX et déploiement}
+
+\begin{frame}
+  \frametitle{De l'entraînement à la cible}
+  \centering
+  \begin{tikzpicture}[node distance=10mm]
+    \node[sw, minimum width=28mm] (pt) {PyTorch\\Python, GPU};
+    \node[cfg, right=of pt, minimum width=28mm] (onnx) {fichier ONNX\\graphe et poids};
+    \node[hw, right=of onnx, minimum width=30mm] (rt) {moteur d'inférence\\onnxruntime};
+    \node[hw, right=of rt, minimum width=22mm] (cpu) {cible\\CPU ARM};
+    \draw[arr] (pt) -- (onnx);
+    \draw[arr] (onnx) -- (rt);
+    \draw[arr] (rt) -- (cpu);
+  \end{tikzpicture}
+  \gap
+  \raggedright
+  \begin{itemize}
+    \item PyTorch sert à entraîner : gradients, Python, GPU. Rien de cela n'est utile sur la cible.
+    \item Le \textbf{moteur d'inférence} lit le graphe, l'optimise et exécute chaque opérateur avec du code écrit pour le processeur de la cible.
+    \item ONNX est le format d'échange. D'autres moteurs le lisent : TensorRT, OpenVINO, outils pour microcontrôleurs et FPGA.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Format ONNX}
+  \begin{twocols}
+    \begin{infobox}{Contenu d'un fichier}
+      \begin{itemize}
+        \item Un \textbf{graphe} : nœuds (opérateurs) et arêtes (tenseurs)
+        \item Les \textbf{poids}, constantes du graphe
+        \item Formes et types des tenseurs
+      \end{itemize}
+    \end{infobox}
+  \nextcol
+    \begin{infobox}{Opérateurs}
+      \begin{itemize}
+        \item Un catalogue normalisé : \texttt{Conv}, \texttt{Relu}, \texttt{Add}, \texttt{Gemm}, etc.
+        \item Une définition précise, indépendante de PyTorch
+      \end{itemize}
+    \end{infobox}
+  \end{twocols}
+  \begin{itemize}
+    \item Le fichier ne contient \textbf{aucun code} : le banc de mesure n'exécute que le graphe.
+  \end{itemize}
+  \lab{Ouvrir \texttt{resnet12-ref.onnx} dans Netron (\url{https://netron.app}). Retrouver les blocs résiduels, lire la forme des poids d'une convolution.}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Graphe exporté du ResNet-8}
+  \begin{twocols}[0.5]
+    \begin{comparetable}[\small]{l r L}
+      \thead{Opérateur} & \thead{Nb} & \thead{Origine} \\
+      \midrule
+      \texttt{Conv} & 9 & 7 conv 3\x{}3, 2 raccourcis \\ \rowrule
+      \texttt{Relu} & 7 & \\ \rowrule
+      \texttt{Add} & 3 & un par bloc \\ \rowrule
+      \texttt{AveragePool} & 1 & moyenne globale \\ \rowrule
+      \texttt{Reshape} & 1 & mise à plat \\ \rowrule
+      \texttt{Gemm} & 1 & couche dense \\
+    \end{comparetable}
+  \nextcol
+    \begin{itemize}
+      \item \texttt{resnet.py} : 9 convolutions sans biais, 9 BatchNorm.
+      \item Fichier ONNX : 9 \texttt{Conv} avec biais, aucune BatchNorm.
+      \item 78\,042 paramètres dans PyTorch, 77\,706 dans le fichier.
+    \end{itemize}
+  \end{twocols}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Fusion de la BatchNorm}
+  À l'inférence, la moyenne $\mu$ et la variance $\sigma^2$ sont figées. Pour un canal :
+  \[ y = \gamma \, \frac{(w * x) - \mu}{\sqrt{\sigma^2 + \epsilon}} + \beta
+       \;=\; \underbrace{\frac{\gamma}{\sqrt{\sigma^2 + \epsilon}}\, w}_{w'} * x
+       \;+\; \underbrace{\beta - \frac{\gamma\,\mu}{\sqrt{\sigma^2 + \epsilon}}}_{b'} \]
+  \begin{itemize}
+    \item Convolution puis BatchNorm : une seule convolution, de poids $w'$ et de biais $b'$.
+    \item 336 canaux normalisés : $78\,042 - 672 + 336 = 77\,706$ paramètres.
+  \end{itemize}
+  \gap
+  \keypoint{Le réseau déployé est un graphe équivalent au réseau entraîné, simplifié pour l'inférence.}
+\end{frame}
+
+\begin{frame}[fragile]
+  \frametitle{Export}
+  \begin{codenote}[0.56]
+\begin{lstlisting}
+model = model.cpu().eval()
+dummy = torch.randn(2, 3, 32, 32)
+torch.onnx.export(
+    model, dummy, "model.onnx",
+    input_names=["input"],
+    output_names=["logits"],
+    dynamic_axes={"input": {0: "batch"},
+                  "logits": {0: "batch"}})
+\end{lstlisting}
+  \nextcol
+    \begin{itemize}
+      \item L'export exécute le réseau sur une entrée factice et enregistre les opérateurs traversés.
+      \item \texttt{eval()} : BatchNorm figée.
+      \item Axe dynamique : taille de lot libre.
+    \end{itemize}
+  \end{codenote}
+  \aside{Dans le dépôt, \texttt{export\_onnx.py} fait l'export, simplifie le graphe et écrit un fichier unique.}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Banc de mesure}
+  \begin{comparetable}[\small]{l L}
+    & \thead{Méthode} \\
+    \midrule
+    \rowhead{Précision} & les 10\,000 images de test de CIFAR-10 \\ \rowrule
+    \rowhead{Latence} & une image à la fois, 1 cœur réservé, médiane de 200 inférences \\ \rowrule
+    \rowhead{Débit} & images par seconde sur tout le jeu de test, 4 cœurs \\ \rowrule
+    \rowhead{Mémoire} & pic de mémoire vive ajouté par le modèle \\ \rowrule
+    \rowhead{Taille} & octets du fichier, paramètres stockés, paramètres non nuls \\ \rowrule
+    \rowhead{Profil} & part du temps d'inférence par type d'opérateur \\
+  \end{comparetable}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Conventions du banc de mesure}
+  \begin{alertbox}{Un fichier qui ne les respecte pas est refusé, ou mal classé}
+    \begin{itemize}
+      \item Entrée : images \texttt{float32} dans $[0, 1]$, forme $(N, 3, 32, 32)$, \textbf{non normalisées}
+      \item Sortie : scores de forme $(N, 10)$
+      \item Un seul fichier, 64 Mo au plus
+    \end{itemize}
+  \end{alertbox}
+  \begin{itemize}
+    \item Un modèle est classé à partir de 90\,\% de précision. Les modèles classés sont triés par latence.
+    \item Deux dépôts en attente au plus par groupe : la carte mesure un modèle à la fois.
+    \item Une normalisation des entrées, si elle existe, doit être dans le modèle.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Deux modèles de référence sur la Raspberry Pi 5}
+  \begin{comparetable}[\small]{L r r r}
+    & \thead{ResNet-8, largeur 16} & \thead{ResNet-14, largeur 64} & \thead{Rapport} \\
+    \midrule
+    \rowhead{Précision} & 85,98\,\% & 94,34\,\% & \\ \rowrule
+    \rowhead{Paramètres} & 77\,708 & 2\,775\,434 & \x{}36 \\ \rowrule
+    \rowhead{MAC} & 12,5 M & 421 M & \x{}34 \\ \rowrule
+    \rowhead{Latence} & 1,20 ms & 28,3 ms & \x{}23 \\ \rowrule
+    \rowhead{Débit} & 2\,411 images/s & 115 images/s & \x{}21 \\ \rowrule
+    \rowhead{Mémoire} & 3,0 Mo & 20,5 Mo & \x{}7 \\
+  \end{comparetable}
+  \source{Mesures du 27 novembre 2026. Deux mesures du même fichier : 28,28 ms et 28,27 ms.}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Indicateurs calculés et mesures}
+  \begin{itemize}
+    \item 34 fois plus de MAC, 23 fois plus de temps : la latence ne suit pas exactement les MAC.
+    \item La mémoire vive ne suit pas le nombre de paramètres : elle dépend aussi des tenseurs intermédiaires.
+    \item Les convolutions prennent 97\,\% du temps du petit réseau, 99,8\,\% du grand.
+  \end{itemize}
+  \gap
+  \begin{twocols}
+    \begin{okbox}{Indicateurs calculés}
+      Immédiats. Utiles pour comparer deux variantes proches d'une même architecture.
+    \end{okbox}
+  \nextcol
+    \begin{alertbox}{Limite}
+      Ils ne classent pas deux architectures différentes sur une cible donnée. Seule la mesure tranche.
+    \end{alertbox}
+  \end{twocols}
+\end{frame}
+
+\begin{frame}[fragile]
+  \frametitle{TP : premier modèle sur la carte}
+  \begin{labbox}{Exporter, déposer}
+\begin{lstlisting}[style=sh]
+python export_onnx.py RUN.pt --depth 8 --width 16 -o g1.onnx
+python submit.py g1.onnx --group GROUPE --code CODE
+\end{lstlisting}
+  \end{labbox}
+  \begin{enumerate}
+    \item Ouvrir \texttt{g1.onnx} dans Netron : compter les opérateurs, chercher les BatchNorm.
+    \item Déposer le fichier. Le code de la classe est donné en séance.
+    \item Lire le résultat : \url{https://roustam.tail998fff.ts.net:8443}
+    \item La précision est-elle celle de PyTorch ? La latence est-elle proche de 1,2 ms ?
+  \end{enumerate}
+\end{frame}
+
+\begin{frame}
+  \frametitle{TP : profondeur, largeur et latence}
+  \begin{labbox}{Exploration, par groupe}
+    \begin{enumerate}
+      \item Choisir trois architectures. Calculer leurs paramètres et leurs MAC avant de les lancer.
+      \item Les entraîner 30 époques, les exporter, les déposer.
+      \item Tracer la latence en fonction des MAC, puis la précision en fonction de la latence.
+      \item Écrire un ResNet-12 conforme à \texttt{resnet12-ref.onnx}.
+    \end{enumerate}
+  \end{labbox}
+  \begin{itemize}
+    \item Quelle est la plus petite architecture qui dépasse 90\,\% ? Vaut-il mieux élargir ou approfondir ?
+    \item En fin de séance, lancer un entraînement long (150 époques) de l'architecture retenue.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}
+  \frametitle{À retenir}
+  \begin{enumerate}
+    \item Un réseau est un graphe d'opérateurs. Paramètres et MAC se calculent sans l'exécuter.
+    \item Convolution : $k^2 C_e C_s$ paramètres, fois le nombre de positions de sortie pour les MAC.
+    \item Les paramètres sont dans les dernières couches, pas les calculs.
+    \item Le réseau déployé est un graphe ONNX simplifié, exécuté par un moteur d'inférence.
+    \item Latence, débit et mémoire se mesurent sur la cible.
+  \end{enumerate}
+  \gap
+  \keypoint{Jour 2 : gagner en précision sans rien ajouter à l'inférence, puis changer la forme des convolutions.}
+\end{frame}
+
+\end{document}

@@ -1,0 +1,30 @@
+%% imtacours-code.sty
+%% Listings du theme imtacours : fond bleu tres clair, filet de structure a gauche,
+%% police a chasse fixe TX Typewriter. Taille par defaut \footnotesize ; style
+%% "small" pour descendre a \scriptsize (plancher, jamais en dessous).
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{imtacours-code}[2026/11/10 v1.0 Listings du theme imtacours]
+\RequirePackage{imtacours-couleurs}
+\RequirePackage{listings}
+
+\lstdefinestyle{imta}{
+  basicstyle=\ttfamily\footnotesize\color{black},
+  backgroundcolor=\color{codebg},
+  frame=leftline, framerule=1.1mm, rulecolor=\color{structdark},
+  framesep=2.3mm, framextopmargin=0.6mm, framexbottommargin=0.6mm,
+  xleftmargin=3.4mm, xrightmargin=2.3mm,
+  aboveskip=0pt, belowskip=3mm, everydisplay={\imta@blockskip\vskip-1.1mm},
+  showstringspaces=false, tabsize=4,
+  breaklines=true, breakatwhitespace=true,
+  columns=fullflexible, keepspaces=true,
+  keywordstyle=\color{structdark}\bfseries,
+  commentstyle=\color{markdark},
+  stringstyle=\color{kerndark},
+  escapeinside={(*@}{@*)},
+}
+\lstdefinestyle{small}{basicstyle=\ttfamily\scriptsize\color{black}}
+\lstdefinestyle{dense}{basicstyle=\ttfamily\footnotesize\linespread{0.92}\selectfont\color{black}}
+\lstdefinestyle{sh}{language=bash}
+\lstset{style=imta, language=C}
+
+\endinput
