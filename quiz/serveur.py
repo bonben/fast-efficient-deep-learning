@@ -5,7 +5,7 @@ Aucune dépendance (bibliothèque standard). Tourne sur berthier, pas sur la Ras
 Pages :  /            étudiants
          /prof?cle=…  enseignant (la clé est dans cle.txt, créée au premier lancement)
 Questions : questions.json (relu à chaque requête, modifiable en cours de route).
-Réponses : quiz.sqlite, table reponse (question, groupe, nom, valeur, date).
+Réponses : quiz.sqlite, table reponse (question, groupe [vide], nom, valeur, date).
 """
 import html, json, os, secrets, sqlite3, sys, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -14,7 +14,7 @@ from urllib.parse import parse_qs, urlparse
 ICI = os.path.dirname(os.path.abspath(__file__))
 VERROU = threading.Lock()
 ETAT = {"question": None, "phase": "attente"}   # phase : attente, ouverte, fermee, corrigee
-PRESENTS = {}                                   # (groupe, nom) -> date du dernier passage
+PRESENTS = {}                                   # prénom -> date du dernier passage
 
 
 def cle():
@@ -74,21 +74,21 @@ table{border-collapse:collapse;width:100%} td{padding:.25em .5em;border-bottom:1
 </style><main>%s</main></html>"""
 
 ETUDIANT = """<h1>Efficient Deep Learning : quiz</h1>
-<div id="qui"><input id="groupe" placeholder="groupe" size="10"> <input id="nom" placeholder="prénom" size="12">
+<div id="qui"><input id="nom" placeholder="prénom" size="14">
 <button onclick="garder()">OK</button></div><div id="zone"></div>
 <script>
 let cur=null, sig=null, envoye={};
-function garder(){localStorage.groupe=groupe.value.trim();localStorage.nom=nom.value.trim();sig=null;maj()}
-const up=new URLSearchParams(location.search);if(up.get("groupe"))localStorage.groupe=up.get("groupe");if(up.get("nom"))localStorage.nom=up.get("nom");
-groupe.value=localStorage.groupe||"";nom.value=localStorage.nom||"";
+function garder(){localStorage.nom=nom.value.trim();sig=null;maj()}
+const up=new URLSearchParams(location.search);if(up.get("nom"))localStorage.nom=up.get("nom");
+nom.value=localStorage.nom||"";
 async function envoyer(v){
   v=String(v).trim(); if(!v)return;
-  const r=await fetch("repondre",{method:"POST",body:JSON.stringify({question:cur,groupe:localStorage.groupe,nom:localStorage.nom,valeur:v})});
+  const r=await fetch("repondre",{method:"POST",body:JSON.stringify({question:cur,nom:localStorage.nom,valeur:v})});
   if(r.ok){envoye[cur]=v;sig=null;maj()}
 }
 async function maj(){
-  if(!localStorage.groupe||!localStorage.nom){zone.innerHTML="<p class=note>Indiquer le groupe et le prénom.</p>";return}
-  let e; try{e=await (await fetch("etat?groupe="+encodeURIComponent(localStorage.groupe)+"&nom="+encodeURIComponent(localStorage.nom))).json()}catch(x){return}
+  if(!localStorage.nom){zone.innerHTML="<p class=note>Indiquer votre prénom.</p>";return}
+  let e; try{e=await (await fetch("etat?nom="+encodeURIComponent(localStorage.nom))).json()}catch(x){return}
   const s=e.question+"|"+e.phase+"|"+(envoye[e.question]||"");
   if(s===sig)return;            // rien de nouveau : on ne touche pas à la saisie en cours
   sig=s; cur=e.question;
@@ -123,9 +123,9 @@ class H(BaseHTTPRequestHandler):
         if chemin == "/":
             return self.envoi(PAGE.replace('%s', ETUDIANT))
         if chemin == "/etat":
-            g, n = arg.get("groupe", [""])[0].strip()[:40], arg.get("nom", [""])[0].strip()[:40]
-            if g and n:
-                PRESENTS[(g, n)] = time.time()
+            n = arg.get("nom", [""])[0].strip()[:40]
+            if n:
+                PRESENTS[n] = time.time()
             q = question(ETAT["question"]) if ETAT["question"] else None
             e = {"question": None, "phase": ETAT["phase"]}
             if q:
@@ -162,14 +162,11 @@ class H(BaseHTTPRequestHandler):
         if not cur:   # page d'accueil à projeter : adresse, QR code, participants connectés
             p = os.path.join(ICI, "adresse.txt")
             url = open(p).read().strip() if os.path.exists(p) else ""
-            groupes = sorted({g for g, _ in actifs})
             b.append("<h1 style='font-size:2rem;text-align:center'>Efficient Deep Learning : quiz</h1>")
             b.append(f"<p style='font-size:1.9rem;margin:.3em;text-align:center'><b>{html.escape(url)}</b></p>")
             b.append("<p style='text-align:center;margin:0'><img src='images/qr.svg' style='width:340px;height:340px;border:0'></p>")
-            b.append("<p class=q style='text-align:center'>Indiquer votre groupe et votre prénom, puis attendre la première question.</p>")
-            b.append(f"<p class=note style='font-size:1.3rem;text-align:center'><b>{len(actifs)}</b> participant(s) connecté(s)"
-                     + (" : " + html.escape(", ".join(f"{g} ({sum(1 for a, _ in actifs if a == g)})" for g in groupes)) if groupes else "")
-                     + "</p>")
+            b.append("<p class=q style='text-align:center'>Indiquer votre prénom, puis attendre la première question.</p>")
+            b.append(f"<p class=note style='font-size:1.3rem;text-align:center'><b>{len(actifs)}</b> participant(s) connecté(s)</p>")
             b.append(f"<p style='text-align:center'><a href='prof?cle={k}&action=ouvrir&q={qs[0]['id']}'><button>Commencer ({qs[0]['id']})</button></a></p>")
         else:
             r = resume(cur); total = sum(n for _, n, _ in r); montre = ETAT["phase"] == "corrigee"
@@ -209,13 +206,14 @@ setInterval(async()=>{
             return self.envoi("absent", code=404)
         try:
             d = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 4096)))
-            qid, groupe, nom, valeur = (str(d[x]).strip()[:40] for x in ("question", "groupe", "nom", "valeur"))
+            qid, nom, valeur = (str(d[x]).strip()[:40] for x in ("question", "nom", "valeur"))
+            groupe = ""   # colonne gardée dans la base, plus demandée aux étudiants
         except Exception:
             return self.envoi("requête invalide", code=400)
         compact = valeur.replace(" ", "").replace("\u202f", "").replace("\u00a0", "")
         if compact.lstrip("-").isdigit():
             valeur = str(int(compact))   # « 4 608 » et « 4608 » sont la même réponse
-        if ETAT["phase"] != "ouverte" or qid != ETAT["question"] or not groupe or not nom or not valeur:
+        if ETAT["phase"] != "ouverte" or qid != ETAT["question"] or not nom or not valeur:
             return self.envoi("question fermée", code=409)
         with VERROU:
             c = base(); c.execute("insert or replace into reponse values (?,?,?,?,?)", (qid, groupe, nom, valeur, time.time()))
