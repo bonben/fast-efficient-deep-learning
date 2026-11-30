@@ -5,7 +5,8 @@ la répartition des réponses. Tourne sur berthier (pas sur la Raspberry Pi, ré
 
 | Action | Commande ou adresse |
 |---|---|
-| Lancer | `python3 serveur.py` (port 8795, écoute locale) |
+| Lancer | service utilisateur `effdl-quiz` de berthier (démarre avec la session ; `systemctl --user restart effdl-quiz`, journal : `journalctl --user -u effdl-quiz`). À la main : `python3 serveur.py` (port 8795, écoute locale) |
+| Installer le service ailleurs | copier `effdl-quiz.service` dans `~/.config/systemd/user/`, puis `systemctl --user enable --now effdl-quiz` |
 | Rendre accessible à la salle | `./exposer.sh ouvrir` : adresse publique https://roustam.tail998fff.ts.net:10000 ; `./exposer.sh fermer` ensuite |
 | Page des étudiants | l'adresse publique ; ils donnent leur groupe et leur prénom |
 | Page de l'enseignant | `/prof?cle=…`, la clé est dans `cle.txt` |
