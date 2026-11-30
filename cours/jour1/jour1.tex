@@ -573,13 +573,25 @@ python3.11 main.py --group GROUPE
 
 \begin{frame}
   \frametitle{Fonction de perte}
+  \centering
+  \input{fig/perte.tex}
+  \raggedright
+  \begin{itemize}
+    \item Un score par classe ; le softmax en fait des probabilités, de somme 1.
+    \item Étiquette \emph{one-hot} : 1 pour la bonne classe, 0 ailleurs.
+    \item La perte ne regarde que la probabilité donnée à la bonne classe : proche de 1, la perte est proche de 0.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Softmax et entropie croisée}
   \begin{twocols}
     \begin{infobox}{Softmax : des scores $z$ aux probabilités}
       \[ p_c = \frac{e^{z_c}}{\sum_j e^{z_j}} \]
     \end{infobox}
   \nextcol
-    \begin{infobox}{Entropie croisée, image de classe $c^\star$}
-      \[ \mathcal{L} = -\log p_{c^\star} \]
+    \begin{infobox}{Entropie croisée, étiquette \emph{one-hot} $y$}
+      \[ \mathcal{L} = -\sum_c y_c \log p_c = -\log p_{c^\star} \]
     \end{infobox}
   \end{twocols}
   \begin{itemize}

@@ -1,0 +1,26 @@
+% Des scores à la perte, sur un exemple à trois classes (photo dans fig/photos/, hors dépôt)
+\begin{tikzpicture}[x=1mm, y=1mm, img/.style={inner sep=0pt, outer sep=0pt},
+    cel/.style={draw=hwdark, line width=0.5pt, minimum width=11mm, minimum height=6mm, inner sep=0pt, font=\footnotesize}]
+  \node[img] (im) at (4,0) {\includegraphics[width=20mm]{fig/photos/leroux.jpg}};
+  \node[lbl] at (4,-13) {classe : Leroux};
+  \node[hw, minimum width=12mm, minimum height=12mm] (net) at (24,0) {réseau};
+  \draw[arr] (14.5,0) -- (net.west);
+  % classes
+  \foreach \c/\y in {Jégo/7, Leroux/0, Dallet/-7} \node[lbl, anchor=east] at (46,\y) {\c};
+  % scores
+  \foreach \v/\y in {{1,0}/7, {2,5}/0, {0,3}/-7} \node[cel, fill=hwlight] at (52.5,\y) {\v};
+  \node[lbl, font=\footnotesize\bfseries] at (52.5,14) {scores $z$};
+  \draw[arr] (net.east) -- (34,0);
+  % probabilités
+  \draw[arr] (59,0) -- node[above, lbl] {softmax} (71,0);
+  \foreach \v/\y/\f in {{0,17}/7/swlight, {0,75}/0/marklight, {0,08}/-7/swlight} \node[cel, draw=swdark, fill=\f] at (77.5,\y) {\v};
+  \node[lbl, font=\footnotesize\bfseries] at (77.5,14) {probabilités $p$};
+  % étiquette one-hot
+  \foreach \v/\y/\f in {0/7/kernlight, 1/0/marklight, 0/-7/kernlight} \node[cel, draw=kerndark, fill=\f] at (98,\y) {\v};
+  \node[lbl, font=\footnotesize\bfseries] at (98,14) {étiquette $y$};
+  \node[lbl] at (98,-13) {vecteur \emph{one-hot}};
+  \node[lbl] at (87.8,0) {et};
+  % perte
+  \draw[arr] (104.5,0) -- (109,0);
+  \node[box, fill=alertlight, draw=alertdark, minimum height=12mm, anchor=west, align=center, inner xsep=1mm, font=\footnotesize] at (110,0) {$\mathcal{L} = -\log 0{,}75$\\$= 0{,}29$};
+\end{tikzpicture}
