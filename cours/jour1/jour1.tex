@@ -62,7 +62,7 @@
     0 h 00 & 25 min & Mise en route, premier entraînement lancé \\ \rowrule
     0 h 25 & 105 min & Contexte. Un ResNet couche par couche (quiz). Entraînement \\ \rowrule
     2 h 20 & 40 min & Dimensionnement. Lancement du défi collectif \\ \rowrule
-    3 h 00 & 60 min & ONNX, banc de mesure. TP : un premier modèle sur la Raspberry Pi \\ \rowrule
+    3 h 00 & 60 min & ONNX, banc de mesure. TP : un premier modèle sur la carte \\ \rowrule
     4 h 00 & 30 min & Régularisation et augmentation de données \\ \rowrule
     4 h 30 & 40 min & Factorisation \\ \rowrule
     5 h 10 & 50 min & TP : expériences du défi, entraînements longs lancés pour la nuit \\
@@ -132,7 +132,7 @@ python3.11 main.py --group GROUPE
     \begin{itemize}
       \item 4 cœurs ARM Cortex-A76 à 2,4 GHz, 8 Go de mémoire, inférence sur CPU
       \item Un seul exemplaire, relié à un serveur de mesure
-      \item Entrée : un fichier ONNX. Aucun code n'est exécuté sur la Raspberry Pi
+      \item Entrée : un fichier ONNX. Aucun code n'est exécuté sur la carte
       \item Sortie : précision, latence, débit, mémoire, taille, temps par opérateur
     \end{itemize}
   \nextcol
@@ -1027,7 +1027,7 @@ torch.onnx.export(
   \end{alertbox}
   \begin{itemize}
     \item Un modèle est classé à partir de 90\,\% de précision. Les modèles classés sont triés par latence.
-    \item Deux dépôts en attente au plus par groupe : la Raspberry Pi mesure un modèle à la fois.
+    \item Deux dépôts en attente au plus par groupe : la carte mesure un modèle à la fois.
     \item Une normalisation des entrées, si elle existe, doit être dans le modèle.
   \end{itemize}
 \end{frame}
@@ -1067,7 +1067,7 @@ torch.onnx.export(
 \end{frame}
 
 \begin{frame}[fragile]
-  \frametitle{TP : premier modèle sur la Raspberry Pi}
+  \frametitle{TP : premier modèle sur la carte}
   \begin{labbox}{Déposer le modèle entraîné ce matin}
 \begin{lstlisting}[style=sh]
 python3.11 submit.py RUN.onnx --group GROUPE --code CODE
