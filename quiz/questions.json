@@ -1,0 +1,23 @@
+[
+ {"id": "1a", "image": "Q1.png", "texte": "Première convolution (3 cartes vers 16, 3×3). Combien de poids dans UN filtre ?", "reponse": 27, "calcul": "3 × 3 × 3"},
+ {"id": "1b", "image": "Q1.png", "texte": "Combien de multiplications pour UNE valeur de sortie ?", "reponse": 27, "calcul": "un produit par poids du filtre"},
+ {"id": "1c", "image": "Q1.png", "texte": "Combien de paramètres pour la couche (sans biais) ?", "reponse": 432, "calcul": "16 filtres de 27 poids"},
+ {"id": "1d", "image": "Q1.png", "texte": "Combien de MAC pour la couche ?", "reponse": 442368, "calcul": "432 × 32 × 32"},
+ {"id": "2a", "image": "Q2.png", "texte": "BatchNorm sur 16 cartes 32×32 : combien de paramètres appris ?", "reponse": 32, "calcul": "un gain et un décalage par canal"},
+ {"id": "2b", "image": "Q2.png", "texte": "ReLU sur 16 cartes 32×32 : combien de paramètres ?", "reponse": 0, "calcul": "max(0, x)"},
+ {"id": "3a", "image": "Q3.png", "texte": "Bloc 1 : combien de paramètres dans UNE des convolutions (16 vers 16, 3×3) ?", "reponse": 2304, "calcul": "9 × 16 × 16"},
+ {"id": "3b", "image": "Q3.png", "texte": "Combien de MAC pour cette convolution (sortie 32×32) ?", "reponse": 2359296, "calcul": "2 304 × 32 × 32"},
+ {"id": "3c", "image": "Q3.png", "texte": "Combien de paramètres dans le bloc, BatchNorm comprises ?", "reponse": 4672, "calcul": "2 × 2 304 + 2 × 32"},
+ {"id": "3d", "image": "Q3.png", "texte": "Combien de paramètres dans le raccourci ?", "reponse": 0, "calcul": "l'entrée est additionnée telle quelle"},
+ {"id": "4a", "image": "Q4.png", "texte": "Changement d'étage : quelle est la forme de la sortie du bloc ?", "choix": ["32×32×32", "32×16×16", "16×16×16", "64×16×16"], "reponse": 1, "calcul": "32 cartes, résolution divisée par 2"},
+ {"id": "4b", "image": "Q4.png", "texte": "Conv 3×3, 16 vers 32, stride 2 : combien de paramètres ?", "reponse": 4608, "calcul": "9 × 16 × 32"},
+ {"id": "4c", "image": "Q4.png", "texte": "Conv 3×3, 16 vers 32, stride 2 : combien de MAC ?", "reponse": 1179648, "calcul": "4 608 × 16 × 16"},
+ {"id": "4d", "image": "Q4.png", "texte": "Conv 3×3, 32 vers 32 : combien de MAC ?", "reponse": 2359296, "calcul": "9 216 × 16 × 16"},
+ {"id": "4e", "image": "Q4.png", "texte": "Raccourci 1×1, 16 vers 32, stride 2 : combien de paramètres ?", "reponse": 512, "calcul": "16 × 32"},
+ {"id": "4f", "image": "Q4.png", "texte": "Raccourci 1×1, 16 vers 32, stride 2 : combien de MAC ?", "reponse": 131072, "calcul": "512 × 16 × 16"},
+ {"id": "5a", "image": "Q5.png", "texte": "Couche dense, 64 entrées, 10 sorties : combien de multiplications pour UNE sortie ?", "reponse": 64, "calcul": "une par entrée"},
+ {"id": "5b", "image": "Q5.png", "texte": "Combien de paramètres pour la couche, avec biais ?", "reponse": 650, "calcul": "64 × 10 + 10"},
+ {"id": "5c", "image": "Q5.png", "texte": "Combien de MAC pour la couche ?", "reponse": 640, "calcul": "64 × 10"},
+ {"id": "6a", "image": "Q6.png", "texte": "Quel élément du réseau a le plus de paramètres ?", "choix": ["bloc 1", "bloc 2", "bloc 3", "couche dense"], "reponse": 2, "calcul": "57 344 paramètres, 74 % du total"},
+ {"id": "6b", "image": "Q6.png", "texte": "Quel élément demande le plus de MAC ?", "choix": ["bloc 1", "bloc 2", "bloc 3", "couche dense"], "reponse": 0, "calcul": "4,72 M ; blocs 2 et 3 : 3,67 M chacun"}
+]
