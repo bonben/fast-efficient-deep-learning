@@ -1,0 +1,15 @@
+% Précision avec et sans augmentation de données : ResNet-14 largeur 64, 30 époques (scripts/entrainer.py)
+\begin{tikzpicture}
+\begin{axis}[
+  width=84mm, height=47mm, xmin=1, xmax=30, ymin=60, ymax=101,
+  xlabel={époque}, ylabel={précision (\%)}, label style={font=\footnotesize},
+  tick label style={font=\scriptsize}, axis lines*=left, ymajorgrids, grid style={Paired-2},
+  legend style={font=\footnotesize, draw=none, at={(0.5,1.04)}, anchor=south, legend columns=2, legend cell align=left, /tikz/every even column/.append style={column sep=3mm}},
+]
+\addplot[Paired-5, line width=1.1pt, dashed, forget plot] table[x=epoque, y=prec_train] {fig/r14w64_sansda.dat};
+\addplot[Paired-5, line width=1.1pt] table[x=epoque, y=prec_test] {fig/r14w64_sansda.dat};
+\addplot[Paired-1, line width=1.1pt, dashed, forget plot] table[x=epoque, y=prec_train] {fig/r14w64.dat};
+\addplot[Paired-1, line width=1.1pt] table[x=epoque, y=prec_test] {fig/r14w64.dat};
+\legend{sans augmentation, avec augmentation}
+\end{axis}
+\end{tikzpicture}

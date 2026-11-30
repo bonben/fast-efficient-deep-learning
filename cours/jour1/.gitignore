@@ -9,3 +9,6 @@
 *.fdb_latexmk
 *.pt
 *.onnx
+__pycache__/
+*.data
+runs.log

@@ -65,6 +65,7 @@ def export(model, path):
     dynamic = dict(dynamic_axes={"input": {0: "batch"}, "logits": {0: "batch"}})
     attempts = [  # first one that works; the benchmark accepts a fixed batch of 1, it is only slower to evaluate
         ("dynamic batch", dict(dynamo=False, **names, **dynamic)),
+        ("dynamic batch", dict(**names, **dynamic)),  # older PyTorch: no 'dynamo' argument
         ("fixed batch of 1", dict(dynamo=False, **names)),
         ("fixed batch of 1", dict(**names)),
     ]

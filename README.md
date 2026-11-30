@@ -2,33 +2,36 @@
 
 First, join the discord server for this fast track: https://discord.gg/KF5CEhx8
 
-## 1. Train a ResNet-18 model on CIFAR-10 dataset.
+## 1. Train a first ResNet on CIFAR-10
 
-Install necessary libraries:
+On the machines of the room, use `python3.11` (the default Python has an older PyTorch that cannot run this code).
+
+Install the missing libraries in your home directory:
 ```bash
-pip install torchinfo wandb onnx onnx-simplifier
+python3.11 -m pip install --user torchinfo wandb onnx
 ```
 
-Create a Weights & Biases account to track your experiments.
-Go to https://wandb.ai/site and sign up.
-Then login via terminal:
+Create a Weights & Biases account to track your experiments: go to https://wandb.ai/site and sign up.
+Then log in from the terminal (your API key is in your W&B account settings):
 ```bash
-export PATH=$PATH:/net/netud/s/YOUR_USERNAME/.local/bin
-wandb login
+python3.11 -m wandb login
 ```
-Your API key can be found in your W&B account settings.
-
 Once it's done, communicate your email to the professor to join the class team.
 
-Your PATH variable should include the path to your local bin directory. You can add it to your `~/.bashrc` file:
+Launch a first training (a small ResNet-8, 30 epochs, about 3 seconds per epoch on the RTX 3060 of the room):
 ```bash
-export PATH=$PATH:/net/netud/s/YOUR_USERNAME/.local/bin
+python3.11 main.py --group YOUR_GROUP --depth 8 --width 16
 ```
+`YOUR_GROUP` is the name of your group; keep the same one all week, it is also your name on the leaderboard.
 
-Launch the training script:
-```bash
-python main.py
-```
+### Shared work
+
+Every run stores its configuration, its curves, its code, its checkpoint (`RUN_ID.pt`) and its ONNX file
+(`RUN_ID.onnx`) in the W&B project of the class. The table of runs is the shared lab notebook of the class:
+anyone can read, sort and reuse the runs of the other groups, and the teacher uses them during the course.
+The result of a run is the accuracy of its **last** epoch (`final_accuracy`).
+
+The slides of the course are in `cours/`.
 
 ## 2. Introductory course on Deep Learning
 
@@ -48,9 +51,10 @@ Your task is modify the files (`resnet.py`, `main.py`) to implement a new ResNet
 The reference implementation is readable as an onnx file: `resnet12-ref.onnx`.
 You can visualize the onnx files using Netron: https://netron.app
 
-The provided `main.py` also export the trained model as an onnx file: `trained-model.onnx`.
+The architecture is built in one place, `build_model()` in `export_onnx.py`. To look at an architecture without
+training it, `python3.11 main.py --group YOUR_GROUP --depth 12 --export_only` writes `architecture.onnx`.
 
-You should aim to have the same architecture in the exported onnx (`trained-model.onnx`) as in the reference onnx (`resnet12-ref.onnx`).
+You should aim to have the same architecture in `architecture.onnx` as in the reference onnx (`resnet12-ref.onnx`).
 
 ## 4. Course 2: Data Augmentation and Regularization
 
@@ -60,8 +64,8 @@ The document `efficient-deep-learning/course2.pdf` contains the materials for th
 
 In the `main.py`, Mixup is already implemented.
 You will implement Cutmix as an additional data augmentation technique.
-Add it using the `v2.CutMix` class from the `torch-vision-extensions` library.
-Visualize the input images after applying Cutmix to verify your implementation and compare the results with Mixup.
+Add it using the `v2.CutMix` class of torchvision.
+Visualize the input images (`--show_batch`) after applying Cutmix to verify your implementation and compare the results with Mixup.
 
 ## EXP
 
@@ -104,16 +108,16 @@ time goes, operator by operator.
 You only send an ONNX file: no code runs on the board. The board measures one model at a time; submissions wait
 in a queue.
 
-1. Export your trained checkpoint to ONNX (use the architecture arguments of your training run):
+1. `main.py` writes `RUN_ID.onnx` at the end of each training. To export an older checkpoint again
+   (use the architecture arguments of your training run):
    ```bash
-   python export_onnx.py YOUR_RUN_ID.pt --depth 14 --width 64 -o my-model.onnx
+   python3.11 export_onnx.py YOUR_RUN_ID.pt --depth 14 --width 64 -o my-model.onnx
    ```
-   If you changed `resnet.py` or the way the model is built, adapt `build_model()` in `export_onnx.py`, or call
-   `export_onnx.export(model, "my-model.onnx")` at the end of your own training script.
+   If you changed `resnet.py` or the way the model is built, adapt `build_model()` in `export_onnx.py`.
 
 2. Submit it, with the class code given by the teacher:
    ```bash
-   python submit.py my-model.onnx --group YOUR_GROUP --code CLASS_CODE
+   python3.11 submit.py RUN_ID.onnx --group YOUR_GROUP --code CLASS_CODE
    ```
    You can also upload the file from the leaderboard web page (address below).
 

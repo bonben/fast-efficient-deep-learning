@@ -1,6 +1,6 @@
 % Efficient Deep Learning, ENSEIRB-MATMECA, session de décembre 2026 : support du jour 1.
 % Compilation : latexmk -pdf jour1.tex (thème imtacours dans theme/).
-% Les chiffres viennent de scripts/complexite.py, scripts/premier_entrainement.py
+% Les chiffres viennent de scripts/complexite.py, scripts/entrainer.py
 % et des mesures du banc Raspberry Pi du 27/11/2026 (raspberry/README.md).
 \documentclass[aspectratio=169]{beamer}
 \makeatletter\def\input@path{{theme/}}\makeatother
@@ -15,7 +15,7 @@
 \newcommand{\nb}[1]{\textbf{#1}}
 
 \title[Efficient Deep Learning, jour 1]{Efficient Deep Learning}
-\subtitle{Jour 1 : réseaux, entraînement, complexité, déploiement}
+\subtitle{Jour 1 : réseaux, complexité, entraînement, déploiement, factorisation}
 \author{Mathieu Léonardon}
 \institute{IMT Atlantique}
 \date{ENSEIRB-MATMECA, 2 décembre 2026}
@@ -27,15 +27,15 @@
 % ===========================================================================
 \begin{frame}
   \frametitle{Objectifs des trois jours}
+  \begin{infobox}{Défi collectif}
+    Toute la classe cherche le réseau le plus petit possible qui atteint 90\,\% sur CIFAR-10, mesuré sur une Raspberry Pi 5.
+  \end{infobox}
   \begin{comparetable}[\small]{l L}
     \rowhead{Jour 1} & Rappels sur les réseaux et leur entraînement, sous l'angle de la complexité.
-      Premiers entraînements sur CIFAR-10. Un premier modèle mesuré sur Raspberry Pi. \\ \rowrule
-    \rowhead{Jour 2} & Mieux entraîner à coût d'inférence constant (régularisation, augmentation de données),
-      puis changer l'architecture (factorisation). \\ \rowrule
-    \rowhead{Jour 3} & Compresser un réseau entraîné (élagage, quantification). Bilan sur la cible. \\
+      Déploiement ONNX. Augmentation de données. Factorisation. \\ \rowrule
+    \rowhead{Jour 2} & Compression d'un réseau entraîné : élagage, quantification. \\ \rowrule
+    \rowhead{Jour 3} & Suite du défi, mesures sur la cible, bilan. \\
   \end{comparetable}
-  \gap
-  \keypoint{Chaque idée est entraînée sur CIFAR-10, exportée en ONNX, puis mesurée sur la carte.}
 \end{frame}
 
 \begin{frame}
@@ -43,13 +43,13 @@
   \begin{comparetable}[\small]{l l L}
     \thead{Début} & \thead{Durée} & \thead{Contenu} \\
     \midrule
-    0 h 00 & 30 min & Mise en route, premier entraînement lancé \\ \rowrule
-    0 h 30 & 20 min & Contexte : cible embarquée, grandeurs de complexité \\ \rowrule
-    0 h 50 & 60 min & Rappels : couches, paramètres, opérations. Exercice 1 \\ \rowrule
-    2 h 00 & 50 min & Rappels : entraînement. Lecture des courbes \\ \rowrule
-    3 h 00 & 40 min & ResNet : bloc résiduel, profondeur, largeur. Exercice 2 \\ \rowrule
-    3 h 40 & 40 min & ONNX et banc de mesure \\ \rowrule
-    4 h 30 & 90 min & TP : export ONNX, dépôt sur la Raspberry Pi, exploration \\
+    0 h 00 & 25 min & Mise en route, premier entraînement lancé \\ \rowrule
+    0 h 25 & 105 min & Contexte. Rappels : réseau, complexité, entraînement \\ \rowrule
+    2 h 20 & 40 min & ResNet, dimensionnement. Lancement du défi collectif \\ \rowrule
+    3 h 00 & 60 min & ONNX, banc de mesure. TP : un premier modèle sur la carte \\ \rowrule
+    4 h 00 & 30 min & Régularisation et augmentation de données \\ \rowrule
+    4 h 30 & 40 min & Factorisation \\ \rowrule
+    5 h 10 & 50 min & TP : expériences du défi, entraînements longs lancés \\
   \end{comparetable}
 \end{frame}
 
@@ -59,15 +59,15 @@
 \begin{lstlisting}[style=sh]
 git clone https://github.com/bonben/fast-efficient-deep-learning.git
 cd fast-efficient-deep-learning
-pip install torchinfo wandb onnx onnx-simplifier
-wandb login
-python main.py --depth 8 --width 16 --epochs 30 --batch_size 128
+python3.11 -m pip install --user torchinfo wandb onnx
+python3.11 -m wandb login
+python3.11 main.py --group GROUPE --depth 8 --width 16
 \end{lstlisting}
   \end{labbox}
   \begin{itemize}
-    \item CIFAR-10 est téléchargé au premier lancement (170 Mo).
-    \item Les courbes sont sur Weights \& Biases, projet \texttt{cifar10-challenge}.
-    \item À la fin, les poids sont écrits dans \texttt{<identifiant du run>.pt}.
+    \item Sur les postes de la salle, utiliser \texttt{python3.11} : le Python par défaut a un PyTorch trop ancien.
+    \item \texttt{GROUPE} : le nom de votre groupe, le même toute la semaine.
+    \item 30 époques par défaut, environ 3 s par époque sur les RTX 3060 de la salle.
   \end{itemize}
 \end{frame}
 
@@ -401,8 +401,8 @@ for epoch in range(epochs):
   \begin{comparetable}[\small]{l l L}
     \thead{Argument} & \thead{Défaut} & \thead{Effet} \\
     \midrule
-    \texttt{-{}-epochs} & 150 & durée de l'entraînement \\ \rowrule
-    \texttt{-{}-batch\_size} & 32 & bruit du gradient, durée d'une époque, mémoire du GPU \\ \rowrule
+    \texttt{-{}-epochs} & 30 & durée de l'entraînement \\ \rowrule
+    \texttt{-{}-batch\_size} & 128 & bruit du gradient, durée d'une époque, mémoire du GPU \\ \rowrule
     \texttt{-{}-learning\_rate} & 0,1 & pas initial ; il décroît en cosinus jusqu'à 0 \\ \rowrule
     \texttt{-{}-momentum} & 0,9 & inertie de la descente de gradient \\ \rowrule
     \texttt{-{}-weight\_decay} & 5e-4 & force de la régularisation des poids \\ \rowrule
@@ -416,7 +416,7 @@ for epoch in range(epochs):
   \frametitle{Premier entraînement : ResNet-8, largeur 16, 30 époques}
   \centering
   \input{fig/premier_entrainement.tex}
-  \source{Recette de \texttt{main.py}, lots de 128 : 84,4\,\% sur le jeu de test, 32 s sur une RTX 5090.}
+  \source{Recette de \texttt{main.py} : 84,4\,\% sur le jeu de test. 32 s sur une RTX 5090, environ 90 s sur une RTX 3060 de la salle.}
 \end{frame}
 
 \begin{frame}
@@ -527,6 +527,87 @@ for epoch in range(epochs):
 \end{frame}
 
 % ===========================================================================
+\section{Défi collectif}
+
+\begin{frame}
+  \frametitle{Défi collectif}
+  \begin{infobox}{Objectif}
+    Le réseau \textbf{le plus petit possible} qui atteint \textbf{90\,\%} sur le jeu de test de CIFAR-10.
+    Un seul résultat, celui de la classe.
+  \end{infobox}
+  \begin{itemize}
+    \item Taille : le nombre de paramètres. Second classement : la latence sur la Raspberry Pi.
+    \item Précision : celle de la dernière époque, confirmée par le banc de mesure.
+  \end{itemize}
+  \keypoint{La classe forme une seule équipe. La ressource à répartir est le nombre d'expériences.}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Leviers disponibles aujourd'hui}
+  \begin{comparetable}[\small]{l L L}
+    \thead{Levier} & \thead{Où} & \thead{Effet attendu} \\
+    \midrule
+    \rowhead{Dimensionnement} & \texttt{-{}-depth}, \texttt{-{}-width}, \texttt{export\_onnx.py} & taille et précision \\ \rowrule
+    \rowhead{Recette} & \texttt{-{}-epochs}, \texttt{-{}-learning\_rate}, \texttt{-{}-weight\_decay} & précision, à taille fixe \\ \rowrule
+    \rowhead{Augmentation} & \texttt{-{}-mixup}, transformations de \texttt{main.py} & précision, à taille fixe \\ \rowrule
+    \rowhead{Factorisation} & \texttt{-{}-groups}, \texttt{resnet.py} & taille, à précision voisine \\
+  \end{comparetable}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Budget d'expériences}
+  \begin{comparetable}[\small]{L r r r}
+    & \thead{Paramètres} & \thead{Une époque} & \thead{30 époques} \\
+    \midrule
+    \rowhead{ResNet-8, largeur 16} & 78 k & 3 s & 1 min 30 \\ \rowrule
+    \rowhead{ResNet-8, largeur 32} & 309 k & 5 s & 2 min 30 \\ \rowrule
+    \rowhead{ResNet-14, largeur 32} & 697 k & 9 s & 4 min 30 \\ \rowrule
+    \rowhead{ResNet-14, largeur 64} & 2,78 M & 21 s & 10 min \\ \rowrule
+    \rowhead{ResNet-18, largeur 64} & 11,2 M & 26 s & 13 min \\
+  \end{comparetable}
+  \gap
+  \begin{itemize}
+    \item Une douzaine de postes : plus de cent entraînements courts possibles dans l'après-midi.
+  \end{itemize}
+  \source{Mesuré sur une RTX 3060 de la salle, lots de 128.}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Organisation des expériences}
+  \begin{enumerate}
+    \item \textbf{Répartir} l'espace de recherche entre les groupes avant de lancer quoi que ce soit.
+    \item Une question, une prédiction, \textbf{un seul changement} à la fois.
+    \item Comparer à \textbf{nombre d'époques égal}.
+    \item Lire la précision de la \textbf{dernière époque}, pas la meilleure.
+    \item Près du seuil, \textbf{répéter} : sur 10\,000 images, l'incertitude est d'environ 0,6 point.
+    \item \textbf{Tout noter}, échecs compris.
+  \end{enumerate}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Travail partagé}
+  Chaque entraînement est enregistré dans le projet Weights \& Biases de la classe.
+  \begin{twocols}
+    \begin{infobox}{Enregistré automatiquement par \texttt{main.py}}
+      \begin{itemize}
+        \item configuration, paramètres, MAC
+        \item courbes, précision finale
+        \item code, poids, fichier ONNX
+      \end{itemize}
+    \end{infobox}
+  \nextcol
+    \begin{infobox}{Usage}
+      \begin{itemize}
+        \item Le tableau des runs est le cahier d'expériences commun
+        \item Tri par \texttt{total\_params} et \texttt{final\_accuracy}
+        \item Un run d'un autre groupe se reprend tel quel
+      \end{itemize}
+    \end{infobox}
+  \end{twocols}
+  \aside{Les résultats de la classe sont analysés et repris en cours le lendemain.}
+\end{frame}
+
+% ===========================================================================
 \section{ONNX et déploiement}
 
 \begin{frame}
@@ -630,7 +711,7 @@ torch.onnx.export(
       \item Axe dynamique : taille de lot libre.
     \end{itemize}
   \end{codenote}
-  \aside{Dans le dépôt, \texttt{export\_onnx.py} fait l'export, simplifie le graphe et écrit un fichier unique.}
+  \aside{\texttt{main.py} appelle \texttt{export\_onnx.py} à la fin de l'entraînement et écrit \texttt{<identifiant du run>.onnx}.}
 \end{frame}
 
 \begin{frame}
@@ -699,33 +780,212 @@ torch.onnx.export(
 
 \begin{frame}[fragile]
   \frametitle{TP : premier modèle sur la carte}
-  \begin{labbox}{Exporter, déposer}
+  \begin{labbox}{Déposer le modèle entraîné ce matin}
 \begin{lstlisting}[style=sh]
-python export_onnx.py RUN.pt --depth 8 --width 16 -o g1.onnx
-python submit.py g1.onnx --group GROUPE --code CODE
+python3.11 submit.py RUN.onnx --group GROUPE --code CODE
 \end{lstlisting}
   \end{labbox}
   \begin{enumerate}
-    \item Ouvrir \texttt{g1.onnx} dans Netron : compter les opérateurs, chercher les BatchNorm.
+    \item Ouvrir \texttt{RUN.onnx} dans Netron : compter les opérateurs, chercher les BatchNorm.
     \item Déposer le fichier. Le code de la classe est donné en séance.
     \item Lire le résultat : \url{https://roustam.tail998fff.ts.net:8443}
     \item La précision est-elle celle de PyTorch ? La latence est-elle proche de 1,2 ms ?
   \end{enumerate}
 \end{frame}
 
+% ===========================================================================
+\section{Régularisation et augmentation de données}
+
 \begin{frame}
-  \frametitle{TP : profondeur, largeur et latence}
-  \begin{labbox}{Exploration, par groupe}
+  \frametitle{Surapprentissage}
+  \begin{figtext}[0.62]
+    \input{fig/augmentation.tex}
+  \nextcol
+    ResNet-14, largeur 64 : 2,8 millions de paramètres pour 50\,000 images.
+    \begin{itemize}
+      \item Sans augmentation : 100\,\% en entraînement, \textbf{89,9\,\%} en test.
+      \item Avec recadrage et symétrie : 99,5\,\% et \textbf{93,6\,\%}.
+    \end{itemize}
+    \figsource{Tirets : entraînement. Trait plein : test. 30 époques.}
+  \end{figtext}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Régularisation}
+  \begin{infobox}{Définition}
+    Contraindre l'apprentissage pour que le réseau généralise.
+  \end{infobox}
+  \begin{comparetable}[\small]{l L l}
+    \thead{Levier} & \thead{Principe} & \thead{Dans le TP} \\
+    \midrule
+    \rowhead{Les poids} & weight decay : chaque poids est tiré vers 0 & \texttt{-{}-weight\_decay} \\ \rowrule
+    \rowhead{Le réseau} & BatchNorm, dropout : du bruit pendant l'entraînement & \texttt{resnet.py} \\ \rowrule
+    \rowhead{Les données} & augmentation : des images transformées au hasard & \texttt{main.py} \\
+  \end{comparetable}
+  \aside{Aucun de ces leviers n'ajoute de calcul à l'inférence.}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Augmentation de données}
+  \begin{itemize}
+    \item De nouvelles images d'entraînement, obtenues en transformant les anciennes \textbf{sans changer leur classe}.
+    \item Les transformations sont tirées au hasard à chaque lecture : le réseau ne voit presque jamais deux fois la même image.
+    \item Uniquement à l'entraînement. Le jeu de test n'est jamais augmenté.
+  \end{itemize}
+  \gap
+  \begin{twocols}
+    \begin{infobox}{Dans \texttt{main.py}}
+      \texttt{v2.RandomCrop(32, padding=4)}\\
+      \texttt{v2.RandomHorizontalFlip()}
+    \end{infobox}
+  \nextcol
+    \begin{alertbox}{Règle}
+      Une transformation qui peut changer la classe donne de fausses étiquettes. Symétrie verticale sur CIFAR-10 ?
+    \end{alertbox}
+  \end{twocols}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Mixup et CutMix}
+  \begin{twocols}
+    \begin{infobox}{Mixup}
+      Deux images et leurs étiquettes sont mélangées :
+      \[ \tilde{x} = \lambda x_i + (1-\lambda)\, x_j \]
+      \[ \tilde{y} = \lambda y_i + (1-\lambda)\, y_j \]
+    \end{infobox}
+  \nextcol
+    \begin{infobox}{CutMix}
+      Un rectangle d'une image est collé dans l'autre. $\lambda$ est la part de surface conservée.
+    \end{infobox}
+  \end{twocols}
+  \begin{itemize}
+    \item Mixup : \texttt{-{}-mixup}. CutMix : à ajouter, avec \texttt{v2.CutMix}.
+    \item Une augmentation forte ralentit l'apprentissage : elle demande plus d'époques.
+  \end{itemize}
+  \source{Zhang et al., mixup, ICLR 2018. Yun et al., CutMix, ICCV 2019.}
+\end{frame}
+
+% ===========================================================================
+\section{Factorisation}
+
+\begin{frame}
+  \frametitle{Réduire le coût d'une convolution}
+  \[ \text{paramètres} = k^2 \, C_e \, C_s \qquad\qquad \text{MAC} = k^2 \, C_e \, C_s \, H_s \, W_s \]
+  \begin{enumerate}
+    \item \textbf{Réduire $C_e$ et $C_s$} là où la convolution 3\x{}3 opère : goulot entre deux convolutions 1\x{}1.
+    \item \textbf{Casser le produit $C_e \, C_s$} : chaque carte de sortie ne lit plus toutes les cartes d'entrée.
+          Convolution groupée, convolution séparable.
+  \end{enumerate}
+  \gap
+  \begin{infobox}{Factoriser}
+    Remplacer une opération coûteuse par une composition d'opérations moins chères, avant l'entraînement.
+    Le réseau apprend directement sous cette forme.
+  \end{infobox}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Convolution groupée}
+  \begin{figtext}[0.42][c]
+    \begin{tikzpicture}[x=1mm, y=1mm]
+      \foreach \i in {0,...,3} \node[hw, minimum size=5mm, minimum height=5mm, inner sep=0pt] (e\i) at (0,-\i*8) {};
+      \foreach \j in {0,...,3} \node[sw, minimum size=5mm, minimum height=5mm, inner sep=0pt] (s\j) at (30,-\j*8) {};
+      \foreach \i in {0,1} \foreach \j in {0,1} \draw[line width=0.7pt, draw=hwdark] (e\i) -- (s\j);
+      \foreach \i in {2,3} \foreach \j in {2,3} \draw[line width=0.7pt, draw=labdark] (e\i) -- (s\j);
+      \node[lbl] at (0,7) {$C_e$ cartes};
+      \node[lbl] at (30,7) {$C_s$ cartes};
+      \node[lbl] at (15,-31) {$g = 2$ groupes};
+    \end{tikzpicture}
+  \nextcol
+    \begin{itemize}
+      \item Les cartes sont réparties en $g$ groupes indépendants.
+      \item Chaque carte de sortie ne lit que les $C_e / g$ cartes de son groupe.
+      \item Paramètres et MAC \textbf{divisés par $g$}.
+      \item $g = C_e$ : une convolution \textbf{par canal} (\emph{depthwise}).
+    \end{itemize}
+    \lab{\texttt{-{}-groups 4} dans \texttt{main.py} : toutes les convolutions 3\x{}3 des blocs.}
+  \end{figtext}
+\end{frame}
+
+\begin{frame}[fragile]
+  \frametitle{Convolution séparable en profondeur}
+  \centering
+  \begin{tikzpicture}[node distance=9mm]
+    \node[box] (x) {$C_e$ cartes};
+    \node[hw, right=of x] (dw) {conv 3\x{}3 par canal\\$9\,C_e$ paramètres};
+    \node[cfg, right=of dw] (pw) {conv 1\x{}1\\$C_e\,C_s$ paramètres};
+    \node[box, right=of pw] (y) {$C_s$ cartes};
+    \draw[arr] (x) -- (dw); \draw[arr] (dw) -- (pw); \draw[arr] (pw) -- (y);
+  \end{tikzpicture}
+  \[ \frac{9\,C_e + C_e\,C_s}{9\,C_e\,C_s} = \frac{1}{C_s} + \frac{1}{9} \qquad \text{environ 8 fois moins dès que } C_s \geq 64 \]
+\begin{lstlisting}
+nn.Conv2d(c_in, c_in, 3, padding=1, groups=c_in, bias=False)
+nn.Conv2d(c_in, c_out, 1, bias=False)
+\end{lstlisting}
+  \raggedright
+  \aside{La convolution 3\x{}3 traite l'espace, la convolution 1\x{}1 mélange les canaux. C'est la brique de MobileNet.}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Goulot}
+  \begin{comparetable}[\small]{L r}
+    & \thead{Paramètres} \\
+    \midrule
+    \rowhead{Une convolution 3\x{}3, 256 vers 256} & $9 \times 256 \times 256 = 589\,824$ \\
+    \midrule
+    Convolution 1\x{}1, 256 vers 64 & 16\,384 \\ \rowrule
+    Convolution 3\x{}3, 64 vers 64 & 36\,864 \\ \rowrule
+    Convolution 1\x{}1, 64 vers 256 & 16\,384 \\ \rowrule
+    \rowhead{Total} & 69\,632, soit 8,5 fois moins \\
+  \end{comparetable}
+  \aside{C'est le bloc \emph{bottleneck} de ResNet-50. MobileNetV2 l'inverse : élargir en 1\x{}1, filtrer par canal, réduire en 1\x{}1.}
+\end{frame}
+
+\begin{frame}
+  \frametitle{ResNet-14 factorisé : mesures}
+  \begin{comparetable}[\small]{L r r r r}
+    & \thead{Paramètres} & \thead{MAC} & \thead{Précision} & \thead{Latence} \\
+    \midrule
+    \rowhead{Largeur 64} & 2,78 M & 421 M & 93,6\,\% & 28,3 ms \\ \rowrule
+    \rowhead{Largeur 64, 4 groupes} & 732 k & 110 M & 92,2\,\% & 10,0 ms \\ \rowrule
+    \rowhead{Largeur 64, séparable} & 367 k & 56 M & 92,4\,\% & 4,8 ms \\ \rowrule
+    \rowhead{Largeur 32, non factorisé} & 697 k & 106 M & 91,6\,\% & 8,1 ms \\
+  \end{comparetable}
+  \gap
+  \begin{itemize}
+    \item Séparable : 7,6 fois moins de paramètres, 5,9 fois plus rapide, 1,2 point de moins. Il dépasse le réseau rétréci avec 2 fois moins de paramètres.
+    \item 4 groupes et largeur 32 : mêmes MAC, mais 10,0 ms contre 8,1 ms.
+  \end{itemize}
+  \source{30 époques, un seul entraînement par ligne. Latence sur la Raspberry Pi 5, une image, un cœur.}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Architectures factorisées}
+  \begin{comparetable}[\small]{l L}
+    \rowhead{ResNeXt} & blocs résiduels à convolutions groupées \\ \rowrule
+    \rowhead{MobileNet} & convolutions séparables partout ; proche de VGG-16 sur ImageNet avec 32 fois moins de paramètres \\ \rowrule
+    \rowhead{MobileNetV2} & goulot inversé : élargir en 1\x{}1, filtrer par canal, réduire en 1\x{}1 \\ \rowrule
+    \rowhead{ShuffleNet} & convolutions 1\x{}1 groupées, puis permutation des canaux entre groupes \\
+  \end{comparetable}
+  \gap
+  \begin{itemize}
+    \item Après factorisation, l'essentiel des paramètres est dans les convolutions 1\x{}1.
+  \end{itemize}
+  \source{Xie et al., CVPR 2017. Howard et al., arXiv 1704.04861. Sandler et al., CVPR 2018. Zhang et al., CVPR 2018.}
+\end{frame}
+
+\begin{frame}
+  \frametitle{TP : expériences du défi}
+  \begin{labbox}{Par groupe, après répartition entre groupes}
     \begin{enumerate}
-      \item Choisir trois architectures. Calculer leurs paramètres et leurs MAC avant de les lancer.
-      \item Les entraîner 30 époques, les exporter, les déposer.
-      \item Tracer la latence en fonction des MAC, puis la précision en fonction de la latence.
-      \item Écrire un ResNet-12 conforme à \texttt{resnet12-ref.onnx}.
+      \item Choisir une famille d'architectures. Calculer paramètres et MAC avant de lancer.
+      \item Entraîner 30 époques, déposer chaque modèle prometteur sur le banc.
+      \item Factoriser : \texttt{-{}-groups}, puis une convolution séparable dans \texttt{resnet.py}.
+      \item Noter la conclusion de chaque expérience dans les notes du run.
     \end{enumerate}
   \end{labbox}
   \begin{itemize}
-    \item Quelle est la plus petite architecture qui dépasse 90\,\% ? Vaut-il mieux élargir ou approfondir ?
-    \item En fin de séance, lancer un entraînement long (150 époques) de l'architecture retenue.
+    \item Si le réseau n'est pas construit par \texttt{-{}-depth} et \texttt{-{}-width}, adapter \texttt{build\_model()} de \texttt{export\_onnx.py}.
+    \item En fin de séance, chaque poste lance un entraînement long (150 époques) du meilleur candidat de la classe ou d'une variante.
   \end{itemize}
 \end{frame}
 
@@ -734,12 +994,12 @@ python submit.py g1.onnx --group GROUPE --code CODE
   \begin{enumerate}
     \item Un réseau est un graphe d'opérateurs. Paramètres et MAC se calculent sans l'exécuter.
     \item Convolution : $k^2 C_e C_s$ paramètres, fois le nombre de positions de sortie pour les MAC.
-    \item Les paramètres sont dans les dernières couches, pas les calculs.
     \item Le réseau déployé est un graphe ONNX simplifié, exécuté par un moteur d'inférence.
-    \item Latence, débit et mémoire se mesurent sur la cible.
+    \item L'augmentation de données améliore la précision sans rien coûter à l'inférence.
+    \item Factoriser réduit paramètres et MAC. Le gain en latence se mesure sur la cible.
   \end{enumerate}
   \gap
-  \keypoint{Jour 2 : gagner en précision sans rien ajouter à l'inférence, puis changer la forme des convolutions.}
+  \keypoint{Jour 2 : exploiter les expériences de la classe, puis compresser un réseau entraîné.}
 \end{frame}
 
 \end{document}
