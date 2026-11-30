@@ -2,7 +2,10 @@
 import sys, os
 import torch, torch.nn as nn
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
-from export_onnx import build_model
+from resnet import ResNet
+B = {8: [1, 1, 1], 14: [2, 2, 2], 18: [2, 2, 2, 2]}
+def build_model(d, w, g):
+    return ResNet(B[d], [w], g)
 
 def mesure(model):
     rows = []

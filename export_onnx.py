@@ -2,10 +2,11 @@
 ready for the Raspberry Pi benchmark.
 
 Example:
-    python export_onnx.py abc123.pt --depth 14 --width 64 -o my-model.onnx
+    python3.11 export_onnx.py abc123.pt -o my-model.onnx
 
-The architecture arguments must be the ones used for training. If you changed
-resnet.py or the way main.py builds the model, adapt build_model() below.
+main.py already exports every run: this script is only needed to export a checkpoint again.
+The architecture is read from the checkpoint. For an old checkpoint (weights only), give the
+architecture arguments used for training (--blocks, --widths, --groups, --separable).
 """
 import argparse
 import contextlib
@@ -16,22 +17,7 @@ import sys
 import onnx
 import torch
 
-from resnet import ResNet
-
-
-def build_model(depth, width, groups):
-    g = [groups, groups]
-    if depth == 18:
-        blocks = [(width, 1, g), (width, 1, g), (width * 2, 2, g), (width * 2, 1, g),
-                  (width * 4, 2, g), (width * 4, 1, g), (width * 8, 2, g), (width * 8, 1, g)]
-    elif depth == 14:
-        blocks = [(width, 1, g), (width, 1, g), (width * 2, 2, g), (width * 2, 1, g),
-                  (width * 4, 2, g), (width * 4, 1, g)]
-    elif depth == 8:
-        blocks = [(width, 1, g), (width * 2, 2, g), (width * 4, 2, g)]
-    else:
-        raise ValueError("Invalid depth")
-    return ResNet(blocks)
+from resnet import ResNet, add_model_args, build_model
 
 
 @contextlib.contextmanager
@@ -97,12 +83,15 @@ def export(model, path):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(formatter_class=argparse.ArgumentDefaultsHelpFormatter)
     parser.add_argument("checkpoint", help="state dict saved by main.py (.pt)")
-    parser.add_argument("--depth", type=int, default=18, help="ResNet depth")
-    parser.add_argument("--width", type=int, default=64, help="ResNet width")
-    parser.add_argument("--groups", type=int, default=1, help="ResNet groups")
+    add_model_args(parser)
     parser.add_argument("-o", "--output", default="trained-model.onnx", help="ONNX file to write")
     args = parser.parse_args()
 
-    model = build_model(args.depth, args.width, args.groups)
-    model.load_state_dict(torch.load(args.checkpoint, map_location="cpu"))
+    checkpoint = torch.load(args.checkpoint, map_location="cpu")
+    if "config" in checkpoint:  # written by main.py: architecture + weights
+        model = ResNet(**checkpoint["config"])
+        checkpoint = checkpoint["state_dict"]
+    else:
+        model = build_model(args)
+    model.load_state_dict(checkpoint)
     export(model, args.output)

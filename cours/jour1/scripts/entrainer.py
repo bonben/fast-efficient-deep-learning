@@ -10,18 +10,9 @@ from torchvision.transforms import v2
 ICI = os.path.dirname(os.path.abspath(__file__))
 RACINE = os.path.join(ICI, "..", "..", "..")
 sys.path.insert(0, RACINE)
-from export_onnx import build_model, export
-
-
-def separer(model):
-    """Remplace chaque convolution 3x3 des blocs par une convolution par canal 3x3 puis une 1x1."""
-    for bloc in model.blocks:
-        for nom in ("conv1", "conv2"):
-            c = getattr(bloc, nom)
-            setattr(bloc, nom, nn.Sequential(
-                nn.Conv2d(c.in_channels, c.in_channels, 3, stride=c.stride, padding=1, groups=c.in_channels, bias=False),
-                nn.Conv2d(c.in_channels, c.out_channels, 1, bias=False)))
-    return model
+from export_onnx import export
+from resnet import ResNet
+B = {8: [1, 1, 1], 14: [2, 2, 2], 18: [2, 2, 2, 2]}
 
 
 p = argparse.ArgumentParser()
@@ -37,9 +28,7 @@ train = datasets.CIFAR10(data, train=True, transform=v2.Compose(base if a.sans_d
 test = datasets.CIFAR10(data, train=False, transform=v2.Compose(base))
 tl = DataLoader(train, batch_size=128, shuffle=True, num_workers=8, persistent_workers=True)
 vl = DataLoader(test, batch_size=500, num_workers=4, persistent_workers=True)
-model = build_model(a.depth, a.width, a.groups)
-if a.separable:
-    model = separer(model)
+model = ResNet(B[a.depth], [a.width], a.groups, a.separable)
 params = sum(q.numel() for q in model.parameters())
 model = model.cuda()
 crit = nn.CrossEntropyLoss()

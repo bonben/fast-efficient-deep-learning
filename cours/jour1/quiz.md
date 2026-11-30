@@ -4,20 +4,21 @@ Réseau : ResNet-8 de largeur 16 (celui du premier entraînement), 78 042 param�
 Chaque question a son schéma (image `Qn.png`, la page du support) affiché avec la question.
 Les questions sont servies par le quiz de cours de berthier (`~/Projects/quiz`, jeu `enseirb-2026-jour1`).
 
-## Q1. Première convolution (3 cartes 32×32 vers 16 cartes 32×32, 3×3, padding 1, sans biais)
+## Q1. Première convolution (3 feature maps 32×32 vers 16 feature maps 32×32, 3×3, padding 1, sans biais)
 
 | Question | Réponse |
 |---|---|
-| Combien de poids dans un filtre ? | 27 (3 × 3 × 3) |
+| Combien de kernels dans un filter ? | 3 (un par feature map d'entrée) |
+| Combien de poids dans un filter ? | 27 (3 kernels de 3 × 3) |
 | Combien de multiplications pour une valeur de sortie ? | 27 |
 | Combien de paramètres pour la couche ? | 432 (16 × 27) |
 | Combien de MAC pour la couche ? | 442 368 (432 × 32 × 32) |
 
-## Q2. BatchNorm et ReLU (16 cartes 32×32)
+## Q2. BatchNorm et ReLU (16 feature maps 32×32)
 
 | Question | Réponse |
 |---|---|
-| Paramètres appris dans la BatchNorm ? | 32 (gain et décalage par canal) |
+| Paramètres appris dans la BatchNorm ? | 32 (gain et décalage par feature map) |
 | Paramètres dans la ReLU ? | 0 |
 | Opérations par valeur à l'inférence ? | BatchNorm : une multiplication et une addition ; ReLU : une comparaison |
 

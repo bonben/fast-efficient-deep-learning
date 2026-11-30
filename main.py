@@ -1,7 +1,9 @@
 """Train a ResNet on CIFAR-10, log everything to Weights & Biases, export the result to ONNX.
 
 Example:
-    python3.11 main.py --group g1 --depth 8 --width 16 --epochs 30 --batch_size 128
+    python3.11 main.py --group g1                                   (ResNet-8, widths 16-32-64)
+    python3.11 main.py --group g1 --blocks 2 2 2 --widths 64        (ResNet-14, widths 64-128-256)
+    python3.11 main.py --group g1 --blocks 2 2 2 --widths 64 --separable
 
 Every run stores its configuration, its curves, its code, its checkpoint and its ONNX
 file in the shared W&B project: the whole class (and the teacher) can read them.
@@ -19,7 +21,8 @@ from torch.utils.data import DataLoader, default_collate
 from torchvision import datasets
 from torchvision.transforms import v2
 
-from export_onnx import build_model, export
+from export_onnx import export
+from resnet import add_model_args, build_model
 
 mixup = v2.MixUp(num_classes=10)
 
@@ -59,8 +62,10 @@ def main(args):
     train_data = datasets.CIFAR10(data_path, train=True, download=True, transform=train_tf)
     test_data = datasets.CIFAR10(data_path, train=False, download=True, transform=test_tf)
 
-    # The architecture is defined in one place: build_model() in export_onnx.py.
-    model = build_model(args.depth, args.width, args.groups)
+    # The architecture is defined in resnet.py, from --blocks, --widths, --groups and --separable.
+    model = build_model(args)
+    run.config.update(model.config, allow_val_change=True)  # widths as actually built, one per stage
+    run.config["depth"] = 2 * sum(model.config["blocks"]) + 2
 
     summary = torchinfo.summary(model, input_size=(1, 3, 32, 32), verbose=0)
     run.config["total_params"] = summary.total_params
@@ -122,7 +127,7 @@ def main(args):
 
     checkpoint = os.path.join(args.chkpt_path, run.id + ".pt")
     onnx_file = os.path.join(args.chkpt_path, run.id + ".onnx")
-    torch.save(model.state_dict(), checkpoint)
+    torch.save({"config": model.config, "state_dict": model.state_dict()}, checkpoint)
     export(model, onnx_file)
     artifact = wandb.Artifact(f"model-{run.id}", type="model")
     artifact.add_file(checkpoint)
@@ -141,9 +146,7 @@ if __name__ == "__main__":
     parser.add_argument("-m", "--momentum", type=float, default=0.9, help="Momentum")
     parser.add_argument("-wd", "--weight_decay", type=float, default=5e-4, help="Weight decay")
     parser.add_argument("--mixup", action="store_true", help="Use MixUp data augmentation")
-    parser.add_argument("--depth", type=int, default=18, help="ResNet depth")
-    parser.add_argument("--width", type=int, default=64, help="ResNet width")
-    parser.add_argument("--groups", type=int, default=1, help="Groups of the 3x3 convolutions")
+    add_model_args(parser)
     parser.add_argument("--workers", type=int, default=8, help="Data loading processes")
     parser.add_argument("--show_batch", action="store_true", help="Display the first training batch and stop")
     parser.add_argument("--export_only", action="store_true", help="Write architecture.onnx and stop")

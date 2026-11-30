@@ -11,18 +11,43 @@ Install the missing libraries in your home directory:
 python3.11 -m pip install --user torchinfo wandb onnx
 ```
 
-Create a Weights & Biases account to track your experiments: go to https://wandb.ai/site and sign up.
-Then log in from the terminal (your API key is in your W&B account settings):
-```bash
-python3.11 -m wandb login
-```
-Once it's done, communicate your email to the professor to join the class team.
+Weights & Biases (W&B) tracks the experiments of the whole class. One account per group is enough:
+
+1. Sign up on https://wandb.ai/site (free).
+2. Join the team of the class with the invitation link given by the teacher.
+3. Log in from the terminal, with the API key shown on https://wandb.ai/authorize:
+   ```bash
+   python3.11 -m wandb login
+   ```
 
 Launch a first training (a small ResNet-8, 30 epochs, about 3 seconds per epoch on the RTX 3060 of the room):
 ```bash
-python3.11 main.py --group YOUR_GROUP --depth 8 --width 16
+python3.11 main.py --group YOUR_GROUP
 ```
 `YOUR_GROUP` is the name of your group; keep the same one all week, it is also your name on the leaderboard.
+
+### Architecture
+
+`resnet.py` builds any ResNet from four arguments of `main.py`:
+
+| Argument | Meaning | Default |
+|---|---|---|
+| `--blocks` | residual blocks in each stage | `1 1 1` |
+| `--widths` | feature maps of each stage (a single value is doubled at every stage) | `16` |
+| `--groups` | groups of the 3x3 convolutions of the blocks | `1` |
+| `--separable` | depthwise separable convolutions (3x3 depthwise + 1x1) in the blocks | off |
+
+The first stage works at 32x32, every following stage divides the resolution by 2.
+
+```bash
+python3.11 main.py --group YOUR_GROUP                                   # ResNet-8, widths 16-32-64
+python3.11 main.py --group YOUR_GROUP --blocks 2 2 2 --widths 64        # ResNet-14, widths 64-128-256
+python3.11 main.py --group YOUR_GROUP --blocks 2 2 2 2 --widths 64      # ResNet-18
+python3.11 main.py --group YOUR_GROUP --blocks 1 2 1 --widths 24 40 96  # any combination
+python3.11 main.py --group YOUR_GROUP --blocks 2 2 2 --widths 64 --groups 4
+python3.11 main.py --group YOUR_GROUP --blocks 2 2 2 --widths 64 --separable
+```
+`--export_only` prints the number of parameters and writes `architecture.onnx` without training.
 
 ### Shared work
 
@@ -43,16 +68,14 @@ The content of the course is very close to the one presented earlier in https://
 
 We will see again with a new presentation, and will complete with a quizz destined to see neural networks under a different angle, their complexity: what are the number of parameters and the number of operations involved in each layer of a neural network during inference.
 
-Join the wooclap for this course: https://app.wooclap.com/join/EDLENSEIRB
+The address of the quiz is given during the session.
 
 ## 3. Create a ResNet-12 model
 
-Your task is modify the files (`resnet.py`, `main.py`) to implement a new ResNet-12 model.
-The reference implementation is readable as an onnx file: `resnet12-ref.onnx`.
+Your task is to find the arguments of `main.py` that build the ResNet-12 stored in `resnet12-ref.onnx`.
 You can visualize the onnx files using Netron: https://netron.app
 
-The architecture is built in one place, `build_model()` in `export_onnx.py`. To look at an architecture without
-training it, `python3.11 main.py --group YOUR_GROUP --depth 12 --export_only` writes `architecture.onnx`.
+To look at an architecture without training it, add `--export_only`: `main.py` writes `architecture.onnx`.
 
 You should aim to have the same architecture in `architecture.onnx` as in the reference onnx (`resnet12-ref.onnx`).
 
@@ -108,12 +131,11 @@ time goes, operator by operator.
 You only send an ONNX file: no code runs on the board. The board measures one model at a time; submissions wait
 in a queue.
 
-1. `main.py` writes `RUN_ID.onnx` at the end of each training. To export an older checkpoint again
-   (use the architecture arguments of your training run):
+1. `main.py` writes `RUN_ID.onnx` at the end of each training. To export a checkpoint again
+   (the architecture is stored in the checkpoint):
    ```bash
-   python3.11 export_onnx.py YOUR_RUN_ID.pt --depth 14 --width 64 -o my-model.onnx
+   python3.11 export_onnx.py YOUR_RUN_ID.pt -o my-model.onnx
    ```
-   If you changed `resnet.py` or the way the model is built, adapt `build_model()` in `export_onnx.py`.
 
 2. Submit it, with the class code given by the teacher:
    ```bash

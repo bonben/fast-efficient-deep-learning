@@ -1,52 +1,104 @@
+"""A configurable ResNet for CIFAR-10 (32x32 images).
+
+The whole architecture is described by four arguments:
+
+    blocks      number of residual blocks in each stage, e.g. [1, 1, 1] or [2, 2, 2, 2]
+    widths      number of feature maps of each stage, e.g. [16, 32, 64]
+                (a single value is doubled at every stage: [16] means [16, 32, 64, ...])
+    groups      groups of the 3x3 convolutions of the blocks (1: standard convolution)
+    separable   replace each 3x3 convolution of the blocks by a depthwise 3x3 convolution
+                followed by a 1x1 convolution
+
+The first stage keeps the 32x32 resolution, every following stage divides it by 2.
+Depth of the network (convolutions on the main path + the dense layer): 2 * sum(blocks) + 2.
+
+    ResNet()                                         ResNet-8, widths 16-32-64, 78,042 parameters
+    ResNet(blocks=[2, 2, 2], widths=[64])            ResNet-14, widths 64-128-256
+    ResNet(blocks=[2, 2, 2, 2], widths=[64])         ResNet-18
+    ResNet(blocks=[2, 2, 2], widths=[64], groups=4)  grouped convolutions
+    ResNet(blocks=[2, 2, 2], widths=[64], separable=True)
+    ResNet(blocks=[1, 2, 1], widths=[24, 40, 96])    any combination
+"""
 import torch.nn as nn
 import torch.nn.functional as F
 
 
-class ResNetBlock(nn.Module):
+def conv3x3(f_in, f_out, stride=1, groups=1, separable=False):
+    """3x3 convolution from f_in to f_out feature maps, standard, grouped or depthwise separable."""
+    if separable:
+        return nn.Sequential(
+            nn.Conv2d(f_in, f_in, 3, stride=stride, padding=1, groups=f_in, bias=False),  # depthwise: one kernel per feature map
+            nn.Conv2d(f_in, f_out, 1, bias=False),                                        # pointwise: mixes the feature maps
+        )
+    if f_in % groups or f_out % groups:
+        raise ValueError(f"groups={groups} must divide the numbers of feature maps ({f_in} and {f_out})")
+    return nn.Conv2d(f_in, f_out, 3, stride=stride, padding=1, groups=groups, bias=False)
 
-    def __init__(self, ifm, ofm, stride=1, groups=[1,1]):
-        super(ResNetBlock, self).__init__()
 
-        self.conv1 = nn.Conv2d(ifm, ofm, kernel_size=3, stride=stride, padding=1, groups = groups[0], bias=False)
-        self.bn1 = nn.BatchNorm2d(ofm)
-        self.conv2 = nn.Conv2d(ofm, ofm, kernel_size=3, stride=1, padding=1, groups = groups[0], bias=False)
-        self.bn2 = nn.BatchNorm2d(ofm)
+class Block(nn.Module):
+    """Residual block: two 3x3 convolutions and a shortcut."""
 
+    def __init__(self, f_in, f_out, stride=1, groups=1, separable=False):
+        super().__init__()
+        self.conv1 = conv3x3(f_in, f_out, stride, groups, separable)
+        self.bn1 = nn.BatchNorm2d(f_out)
+        self.conv2 = conv3x3(f_out, f_out, 1, groups, separable)
+        self.bn2 = nn.BatchNorm2d(f_out)
+        # When the resolution or the number of feature maps changes, the shortcut must
+        # produce the same shape as the main path: 1x1 convolution.
         self.shortcut = nn.Sequential()
-        if stride != 1 or ifm != ofm:
+        if stride != 1 or f_in != f_out:
             self.shortcut = nn.Sequential(
-                nn.Conv2d(ifm, ofm, kernel_size=1, stride=stride, bias=False),
-                nn.BatchNorm2d(ofm)
+                nn.Conv2d(f_in, f_out, 1, stride=stride, bias=False),
+                nn.BatchNorm2d(f_out),
             )
 
     def forward(self, x):
         out = F.relu(self.bn1(self.conv1(x)))
         out = self.bn2(self.conv2(out))
-        out += self.shortcut(x)
-        out = F.relu(out)
-        return out
+        return F.relu(out + self.shortcut(x))
+
 
 class ResNet(nn.Module):
-    def __init__(self, blocks, num_classes=10):
-        super(ResNet, self).__init__()
-        self.ifm = blocks[0][0]
-        self.conv1 = nn.Conv2d(3, self.ifm, kernel_size=3, stride=1, padding=1, bias=False)
-        self.bn1 = nn.BatchNorm2d(self.ifm)
-        blocks_array = []
-        previous_fmaps = blocks[0][0]
-        for (fmaps, stride, groups) in blocks:
-            blocks_array.append(ResNetBlock(previous_fmaps, fmaps, stride, groups))
-            previous_fmaps = fmaps
-        self.blocks = nn.ModuleList(blocks_array)
-        self.linear = nn.Linear(blocks[-1][0], num_classes)
+
+    def __init__(self, blocks=(1, 1, 1), widths=(16, 32, 64), groups=1, separable=False, num_classes=10):
+        super().__init__()
+        blocks, widths = list(blocks), list(widths)
+        if len(widths) == 1:  # a single width: doubled at every stage
+            widths = [widths[0] * 2 ** i for i in range(len(blocks))]
+        if len(widths) != len(blocks):
+            raise ValueError(f"{len(blocks)} stages in blocks={blocks} but {len(widths)} widths={widths}")
+        self.config = dict(blocks=blocks, widths=widths, groups=groups, separable=separable)
+
+        # First convolution: always standard (3 input feature maps only).
+        self.conv1 = nn.Conv2d(3, widths[0], 3, padding=1, bias=False)
+        self.bn1 = nn.BatchNorm2d(widths[0])
+        layers, f_in = [], widths[0]
+        for stage, (n, f_out) in enumerate(zip(blocks, widths)):
+            for i in range(n):
+                stride = 2 if stage > 0 and i == 0 else 1  # the first block of a stage halves the resolution
+                layers.append(Block(f_in, f_out, stride, groups, separable))
+                f_in = f_out
+        self.blocks = nn.Sequential(*layers)
+        self.linear = nn.Linear(f_in, num_classes)
 
     def forward(self, x):
         out = F.relu(self.bn1(self.conv1(x)))
-        for block in self.blocks:
-            out = block(out)
+        out = self.blocks(out)
+        out = F.adaptive_avg_pool2d(out, 1).flatten(1)  # global average: one value per feature map
+        return self.linear(out)
 
-        out = F.avg_pool2d(out, (out.shape[2], out.shape[3]))
-        out = out.view(out.size(0), -1)
-        out = self.linear(out)
-        return out
 
+def add_model_args(parser):
+    """Architecture arguments shared by main.py and export_onnx.py. Default: the ResNet-8 of the course."""
+    parser.add_argument("--blocks", type=int, nargs="+", default=[1, 1, 1], help="Residual blocks per stage")
+    parser.add_argument("--widths", type=int, nargs="+", default=[16],
+                        help="Feature maps per stage (a single value is doubled at every stage)")
+    parser.add_argument("--groups", type=int, default=1, help="Groups of the 3x3 convolutions of the blocks")
+    parser.add_argument("--separable", action="store_true",
+                        help="Depthwise separable convolutions (3x3 depthwise + 1x1) in the blocks")
+
+
+def build_model(args):
+    """The model described by the arguments of add_model_args()."""
+    return ResNet(args.blocks, args.widths, args.groups, args.separable)

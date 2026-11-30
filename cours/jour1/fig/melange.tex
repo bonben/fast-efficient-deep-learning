@@ -1,0 +1,22 @@
+% Mixup et CutMix sur deux photos (fig/photos/, hors dépôt)
+\begin{tikzpicture}[x=1mm, y=1mm, img/.style={inner sep=0pt, outer sep=0pt}]
+  \node[img] at (0,0) {\includegraphics[width=22mm]{fig/photos/jego.jpg}};
+  \node[img] at (29,0) {\includegraphics[width=22mm]{fig/photos/leroux.jpg}};
+  \node[lbl] at (0,-14) {classe : Jégo};
+  \node[lbl] at (29,-14) {classe : Leroux};
+  \draw[arr] (45,0) -- (55,0);
+  % Mixup : somme pondérée des deux images
+  \node[img] at (72,0) {\includegraphics[width=22mm]{fig/photos/jego.jpg}};
+  \node[img, opacity=0.5] at (72,0) {\includegraphics[width=22mm]{fig/photos/leroux.jpg}};
+  \node[lbl, font=\footnotesize\bfseries] at (72,14) {Mixup, $\lambda = 0{,}5$};
+  \node[lbl] at (72,-14) {0,5 Jégo, 0,5 Leroux};
+  % CutMix : un rectangle de la seconde image collé dans la première
+  \node[img] at (106,0) {\includegraphics[width=22mm]{fig/photos/jego.jpg}};
+  \begin{scope}
+    \clip (106,-9) rectangle (117,4);
+    \node[img] at (106,0) {\includegraphics[width=22mm]{fig/photos/leroux.jpg}};
+  \end{scope}
+  \draw[draw=markdark, line width=1pt] (106,-9) rectangle (117,4);
+  \node[lbl, font=\footnotesize\bfseries] at (106,14) {CutMix, $\lambda = 0{,}7$};
+  \node[lbl] at (106,-14) {0,7 Jégo, 0,3 Leroux};
+\end{tikzpicture}

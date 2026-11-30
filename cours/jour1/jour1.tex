@@ -14,6 +14,11 @@
 \newcommand{\x}{$\times$}
 \newcommand{\nb}[1]{\textbf{#1}}
 \newcommand{\couche}[4]{\node[#4, minimum width=#2mm, minimum height=#3mm, inner sep=0pt] at (#1,0) {};}
+% \filt[n]{x}{y}{côté}{style} : un filter, pile de n kernels 3x3 (grille sur le kernel de devant)
+\newcommand{\filt}[5][3]{%
+  \pgfmathtruncatemacro{\nm}{#1-1}
+  \foreach \k in {\nm,...,0} \draw[#5] ({#2+\k*1.3},{#3+\k*1.3}) rectangle ++(#4,#4);
+  \foreach \t in {1,2} {\draw[#5, fill=none] ({#2+\t*#4/3},#3) -- ++(0,#4); \draw[#5, fill=none] (#2,{#3+\t*#4/3}) -- ++(#4,0);}}
 \newcommand{\wooclap}{\imtatag{labdark}{QUIZ}\hspace{0.6em}}
 
 \title[Efficient Deep Learning, jour 1]{Efficient Deep Learning}
@@ -29,15 +34,24 @@
 % ===========================================================================
 \begin{frame}
   \frametitle{Objectifs des trois jours}
-  \begin{infobox}{Défi collectif}
-    Toute la classe cherche le réseau le plus petit possible qui atteint 90\,\% sur CIFAR-10, mesuré sur une Raspberry Pi 5.
-  \end{infobox}
   \begin{comparetable}[\small]{l L}
     \rowhead{Jour 1} & Rappels sur les réseaux et leur entraînement, sous l'angle de la complexité.
-      Déploiement ONNX. Augmentation de données. Factorisation. \\ \rowrule
-    \rowhead{Jour 2} & Compression d'un réseau entraîné : élagage, quantification. \\ \rowrule
-    \rowhead{Jour 3} & Suite du défi, mesures sur la cible, bilan. \\
+      Déploiement ONNX. Augmentation de données. Factorisation. \textbf{Défi collectif.} \\ \rowrule
+    \rowhead{Jour 2} & Présentation des résultats du défi. Compression d'un réseau entraîné :
+      élagage, quantification, distillation. \\ \rowrule
+    \rowhead{Jour 3} & Travaux par groupe, mesures sur la cible, bilan. \\
   \end{comparetable}
+  \gap
+  \begin{twocols}
+    \begin{infobox}{Jour 1 : défi collectif}
+      Toute la classe cherche le réseau le plus petit possible qui atteint 90\,\% sur CIFAR-10.
+      Résultats présentés jeudi matin.
+    \end{infobox}
+  \nextcol
+    \begin{infobox}{Jours 2 et 3 : par groupe}
+      Chaque groupe approfondit une technique différente et la mesure sur une Raspberry Pi 5.
+    \end{infobox}
+  \end{twocols}
 \end{frame}
 
 \begin{frame}
@@ -48,11 +62,26 @@
     0 h 00 & 25 min & Mise en route, premier entraînement lancé \\ \rowrule
     0 h 25 & 105 min & Contexte. Un ResNet couche par couche (quiz). Entraînement \\ \rowrule
     2 h 20 & 40 min & Dimensionnement. Lancement du défi collectif \\ \rowrule
-    3 h 00 & 60 min & ONNX, banc de mesure. TP : un premier modèle sur la carte \\ \rowrule
+    3 h 00 & 60 min & ONNX, banc de mesure. TP : un premier modèle sur la Raspberry Pi \\ \rowrule
     4 h 00 & 30 min & Régularisation et augmentation de données \\ \rowrule
     4 h 30 & 40 min & Factorisation \\ \rowrule
-    5 h 10 & 50 min & TP : expériences du défi, entraînements longs lancés \\
+    5 h 10 & 50 min & TP : expériences du défi, entraînements longs lancés pour la nuit \\
   \end{comparetable}
+\end{frame}
+
+\begin{frame}[fragile]
+  \frametitle{Compte Weights \& Biases}
+  \begin{labbox}{Un compte par groupe, un projet commun à la classe}
+    \begin{enumerate}
+      \item Créer un compte gratuit : \url{https://wandb.ai/site}
+      \item Rejoindre l'équipe de la classe avec le lien d'invitation donné en séance.
+      \item Installer et connecter le poste, avec la clé affichée sur \url{https://wandb.ai/authorize} :
+    \end{enumerate}
+\begin{lstlisting}[style=sh]
+python3.11 -m pip install --user torchinfo wandb onnx
+python3.11 -m wandb login
+\end{lstlisting}
+  \end{labbox}
 \end{frame}
 
 \begin{frame}[fragile]
@@ -61,15 +90,13 @@
 \begin{lstlisting}[style=sh]
 git clone https://github.com/bonben/fast-efficient-deep-learning.git
 cd fast-efficient-deep-learning
-python3.11 -m pip install --user torchinfo wandb onnx
-python3.11 -m wandb login
-python3.11 main.py --group GROUPE --depth 8 --width 16
+python3.11 main.py --group GROUPE
 \end{lstlisting}
   \end{labbox}
   \begin{itemize}
-    \item Sur les postes de la salle, utiliser \texttt{python3.11} : le Python par défaut a un PyTorch trop ancien.
+    \item \texttt{python3.11}, pas \texttt{python3} : le Python par défaut des postes a un PyTorch trop ancien.
     \item \texttt{GROUPE} : le nom de votre groupe, le même toute la semaine.
-    \item 30 époques par défaut, environ 3 s par époque sur les RTX 3060 de la salle.
+    \item Sans autre argument : un ResNet-8, 30 époques de 3 s environ. Le run apparaît dans le projet W\&B de la classe.
   \end{itemize}
 \end{frame}
 
@@ -105,7 +132,7 @@ python3.11 main.py --group GROUPE --depth 8 --width 16
     \begin{itemize}
       \item 4 cœurs ARM Cortex-A76 à 2,4 GHz, 8 Go de mémoire, inférence sur CPU
       \item Un seul exemplaire, relié à un serveur de mesure
-      \item Entrée : un fichier ONNX. Aucun code n'est exécuté sur la carte
+      \item Entrée : un fichier ONNX. Aucun code n'est exécuté sur la Raspberry Pi
       \item Sortie : précision, latence, débit, mémoire, taille, temps par opérateur
     \end{itemize}
   \nextcol
@@ -162,9 +189,9 @@ python3.11 main.py --group GROUPE --depth 8 --width 16
     % étiquettes
     \node[lbl] at (0,-14.5) {image};
     \node[lbl] at (11,-14.5) {conv};
-    \node[lbl] at (29,-16) {bloc 1\\16\x{}32\x{}32};
-    \node[lbl] at (56,-16) {bloc 2\\32\x{}16\x{}16};
-    \node[lbl] at (88,-16) {bloc 3\\64\x{}8\x{}8};
+    \node[lbl] at (29,-16) {bloc 1\\sortie 16\x{}32\x{}32};
+    \node[lbl] at (56,-16) {bloc 2\\sortie 32\x{}16\x{}16};
+    \node[lbl] at (88,-16) {bloc 3\\sortie 64\x{}8\x{}8};
     \node[lbl] at (114,-14.5) {moyenne};
     \node[lbl] at (126,-14.5) {dense};
     \node[lbl] at (137,-14.5) {scores};
@@ -172,7 +199,7 @@ python3.11 main.py --group GROUPE --depth 8 --width 16
   \gap
   \raggedright
   \begin{itemize}
-    \item Hauteur d'une barre : résolution. Largeur : nombre de cartes. Chaque barre bleue est une convolution 3\x{}3 suivie d'une BatchNorm.
+    \item Chaque barre bleue est une convolution 3\x{}3 suivie d'une BatchNorm. Sa hauteur : la résolution \textbf{en sortie}. Sa largeur : le nombre de feature maps en sortie.
     \item C'est le réseau qui s'entraîne en ce moment : \nb{78\,042 paramètres}.
   \end{itemize}
 \end{frame}
@@ -191,7 +218,7 @@ python3.11 main.py --group GROUPE --depth 8 --width 16
     \begin{infobox}{Formes des tenseurs}
       \begin{itemize}
         \item Entrée : $(N, 3, 32, 32)$
-        \item Intermédiaire : $(N, C, H, W)$, lot, canaux, hauteur, largeur
+        \item Intermédiaire : $(N, F, H, W)$, lot, feature maps, hauteur, largeur
         \item Sortie : $(N, 10)$, un score par classe
       \end{itemize}
     \end{infobox}
@@ -206,50 +233,58 @@ python3.11 main.py --group GROUPE --depth 8 --width 16
 \begin{frame}
   \frametitle{Convolution}
   \centering
-  \begin{tikzpicture}[x=0.8mm, y=0.8mm]
-    \foreach \k in {3,2,1,0} \draw[draw=hwdark, fill=hwlight, line width=0.6pt] (\k*2,\k*2) rectangle ++(26,26);
+  \begin{tikzpicture}[x=0.72mm, y=0.72mm]
+    \foreach \k in {2,1,0} \draw[draw=hwdark, fill=hwlight, line width=0.6pt] (\k*2,\k*2) rectangle ++(26,26);
     \draw[draw=markdark, fill=marklight, line width=1.2pt] (8,10) rectangle ++(8,8);
-    \node[lbl] at (16,-5) {entrée : $C_e$ cartes $H \times W$};
-    \foreach \f in {0,1,2} {
-      \foreach \k in {2,1,0} \draw[draw=markdark, fill=marklight, line width=0.6pt] (55+\f*14+\k*1.2,10+\k*1.2) rectangle ++(8,8);
-    }
-    \node[lbl] at (74,1) {$C_s$ filtres $k \times k \times C_e$};
-    \foreach \k in {5,4,3,2,1,0} \draw[draw=swdark, fill=swlight, line width=0.6pt] (118+\k*2,\k*2) rectangle ++(20,20);
-    \draw[draw=markdark, fill=marklight, line width=1.2pt] (124,10) rectangle ++(3,3);
-    \node[lbl] at (133,-5) {sortie : $C_s$ cartes $H_s \times W_s$};
-    \draw[arr] (38,14) -- (51,14);
-    \draw[arr] (100,14) -- (114,14);
+    \node[lbl] at (15,-5) {entrée : $F_e = 3$ feature maps $H \times W$};
+    \filt{52}{10}{8}{draw=markdark, fill=marklight, line width=0.6pt}
+    \foreach \f in {1,2,3} {\filt{52+\f*14}{10}{8}{draw=kerndark, fill=kernlight, line width=0.6pt}}
+    \node[lbl] at (77,1) {$F_s = 4$ filters de $F_e = 3$ kernels $k \times k$};
+    \foreach \k in {3,2,1} \draw[draw=swdark, fill=swlight, line width=0.6pt] (124+\k*2,\k*2) rectangle ++(20,20);
+    \draw[draw=markdark, fill=marktint, line width=0.6pt] (124,0) rectangle ++(20,20);
+    \draw[draw=markdark, fill=marklight, line width=1.2pt] (130,10) rectangle ++(3,3);
+    \node[lbl] at (137,-5) {sortie : $F_s = 4$ feature maps $H_s \times W_s$};
+    \draw[arr] (36,14) -- (48,14);
+    \draw[arr] (108,14) -- (120,14);
   \end{tikzpicture}
   \gap
   \raggedright
   \begin{itemize}
-    \item Un filtre glisse sur l'entrée : à chaque position, une somme pondérée de $k \times k \times C_e$ valeurs.
-    \item Chaque filtre produit une carte de sortie : $C_s$ filtres, $C_s$ cartes.
-    \item Les poids d'un filtre sont les mêmes à toutes les positions.
+    \item \textbf{Kernel} : $k \times k$ poids, appliqués à \textbf{une} feature map d'entrée.
+    \item \textbf{Filter} : $F_e$ kernels, un par feature map d'entrée. Il glisse sur l'entrée : à chaque position, une somme pondérée de $k \times k \times F_e$ valeurs.
+    \item Chaque filter produit une feature map de sortie : $F_s$ filters, $F_s$ feature maps. Ses poids sont les mêmes à toutes les positions.
   \end{itemize}
 \end{frame}
 
 \begin{frame}
   \frametitle{Question 1 : première convolution}
-  \begin{figtext}[0.5][c]
-    \begin{tikzpicture}[x=0.8mm, y=0.8mm]
-      \foreach \k in {2,1,0} \draw[draw=hwdark, fill=hwlight, line width=0.6pt] (\k*2,\k*2) rectangle ++(24,24);
-      \draw[draw=markdark, fill=marklight, line width=1.2pt] (6,8) rectangle ++(8,8);
-      \node[lbl] at (14,-5) {3 cartes 32\x{}32};
-      \foreach \k in {5,4,3,2,1,0} \draw[draw=swdark, fill=swlight, line width=0.6pt] (48+\k*2,\k*2) rectangle ++(24,24);
-      \draw[draw=markdark, fill=marklight, line width=1.2pt] (58,10) rectangle ++(3,3);
-      \node[lbl] at (66,-5) {16 cartes 32\x{}32};
-      \draw[arr] (32,13) -- node[above, lbl] {3\x{}3} (45,13);
-    \end{tikzpicture}
-  \nextcol
-    \wooclap Convolution 3\x{}3, padding 1, sans biais.
+  \centering
+  \begin{tikzpicture}[x=0.72mm, y=0.72mm]
+    \foreach \k in {2,1,0} \draw[draw=hwdark, fill=hwlight, line width=0.6pt] (\k*2,\k*2) rectangle ++(24,24);
+    \draw[draw=markdark, fill=marklight, line width=1.2pt] (6,8) rectangle ++(8,8);
+    \node[lbl] at (14,-5) {3 feature maps 32\x{}32};
+    \foreach \l in {0,1} \foreach \c in {0,...,7} {\filt{44+\c*10.5}{3+\l*13}{6.5}{draw=kerndark, fill=kernlight, line width=0.5pt}}
+    \node[lbl] at (85,-5) {16 filters};
+    \foreach \k in {5,4,3,2,1,0} \draw[draw=swdark, fill=swlight, line width=0.6pt] (144+\k*2,\k*2) rectangle ++(24,24);
+    \draw[draw=markdark, fill=marklight, line width=1.2pt] (154,10) rectangle ++(3,3);
+    \node[lbl] at (160,-5) {16 feature maps 32\x{}32};
+    \draw[arr] (31,13) -- (41,13);
+    \draw[arr] (131,13) -- (141,13);
+  \end{tikzpicture}
+  \raggedright
+  \wooclap Convolution 3\x{}3, padding 1, sans biais.
+  \begin{twocols}
     \begin{enumerate}
-      \item Combien de poids dans \textbf{un} filtre ?
+      \item Combien de kernels dans \textbf{un} filter ?
+      \item Combien de poids dans \textbf{un} filter ?
       \item Combien de multiplications pour \textbf{une} valeur de sortie ?
+    \end{enumerate}
+  \nextcol
+    \begin{enumerate}\setcounter{enumi}{3}
       \item Combien de paramètres pour la couche ?
       \item Combien de MAC pour la couche ?
     \end{enumerate}
-  \end{figtext}
+  \end{twocols}
 \end{frame}
 
 \begin{frame}
@@ -257,30 +292,29 @@ python3.11 main.py --group GROUPE --depth 8 --width 16
   \begin{comparetable}[\small]{L r L}
     & \thead{Réponse} & \thead{Calcul} \\
     \midrule
-    \rowhead{Poids d'un filtre} & 27 & $3 \times 3 \times 3$ \\ \rowrule
-    \rowhead{Multiplications pour une valeur} & 27 & un produit par poids du filtre \\ \rowrule
-    \rowhead{Paramètres de la couche} & 432 & 16 filtres de 27 poids \\ \rowrule
+    \rowhead{Kernels d'un filter} & 3 & un par feature map d'entrée \\ \rowrule
+    \rowhead{Poids d'un filter} & 27 & 3 kernels de $3 \times 3$ poids \\ \rowrule
+    \rowhead{Multiplications pour une valeur} & 27 & un produit par poids \\ \rowrule
+    \rowhead{Paramètres de la couche} & 432 & 16 filters de 27 poids \\ \rowrule
     \rowhead{MAC de la couche} & 442\,368 & $432 \times 32 \times 32$ \\
   \end{comparetable}
-  \gap
-  \keypoint{Un élément de sortie coûte $k^2 C_e$ multiplications. La couche en produit $C_s \times H_s \times W_s$.}
 \end{frame}
 
 \begin{frame}
   \frametitle{Convolution : paramètres et opérations}
   \begin{twocols}
     \begin{infobox}{Paramètres (sans biais)}
-      \[ k^2 \, C_e \, C_s \]
+      \[ k^2 \, F_e \, F_s \]
     \end{infobox}
   \nextcol
     \begin{infobox}{MAC}
-      \[ k^2 \, C_e \, C_s \, H_s \, W_s \]
+      \[ k^2 \, F_e \, F_s \, H_s \, W_s \]
     \end{infobox}
   \end{twocols}
   \begin{itemize}
+    \item Notation : « conv 3\x{}3, 16 vers 32 » a $F_e = 16$ feature maps en entrée et $F_s = 32$ en sortie, soit 32 filters de 16 kernels 3\x{}3.
     \item \textbf{Padding} de 1 avec $k = 3$ : la sortie garde la résolution de l'entrée.
-    \item \textbf{Stride} $s$ : $H_s = H / s$. Un stride de 2 divise les MAC par 4.
-    \item Doubler tous les nombres de canaux multiplie paramètres et MAC par 4.
+    \item Doubler $F_e$ et $F_s$ multiplie paramètres et MAC par 4.
   \end{itemize}
   \gap
   \keypoint{MAC $=$ paramètres $\times$ nombre de positions de sortie.}
@@ -290,7 +324,7 @@ python3.11 main.py --group GROUPE --depth 8 --width 16
   \frametitle{BatchNorm et ReLU}
   \begin{twocols}
     \begin{infobox}{BatchNorm}
-      Pour chaque canal, normalisation puis gain $\gamma$ et décalage $\beta$ appris :
+      Par feature map : normalisation, puis gain $\gamma$ et décalage $\beta$ appris.
       \[ y = \gamma \, \frac{x - \mu}{\sqrt{\sigma^2 + \epsilon}} + \beta \]
       Entraînement plus rapide et plus stable.
     \end{infobox}
@@ -300,7 +334,7 @@ python3.11 main.py --group GROUPE --depth 8 --width 16
       La non-linéarité : sans elle, deux convolutions de suite n'en font qu'une.
     \end{infobox}
   \end{twocols}
-  \wooclap Après la première convolution : 16 cartes 32\x{}32.
+  \wooclap Après la première convolution : 16 feature maps 32\x{}32.
   \begin{enumerate}
     \item Combien de paramètres appris dans la BatchNorm ? Dans la ReLU ?
     \item Combien d'opérations par valeur pour chacune, à l'inférence ?
@@ -312,7 +346,7 @@ python3.11 main.py --group GROUPE --depth 8 --width 16
   \begin{comparetable}[\small]{l r L}
     & \thead{Paramètres} & \thead{Opérations par valeur, à l'inférence} \\
     \midrule
-    \rowhead{BatchNorm, 16 canaux} & 32 & une multiplication et une addition : $\mu$ et $\sigma$ sont figées \\ \rowrule
+    \rowhead{BatchNorm, 16 feature maps} & 32 & une multiplication et une addition : $\mu$ et $\sigma$ sont figées \\ \rowrule
     \rowhead{ReLU} & 0 & une comparaison \\
   \end{comparetable}
   \gap
@@ -338,11 +372,11 @@ python3.11 main.py --group GROUPE --depth 8 --width 16
       \node[lbl, rotate=90] at ($(x.east)+(25mm,-18mm)$) {raccourci};
     \end{tikzpicture}
   \nextcol
-    \[ y = \mathrm{ReLU}\big(F(x) + x\big) \]
+    \[ y = \mathrm{ReLU}\big(r(x) + x\big) \]
     \begin{itemize}
-      \item Le bloc apprend une \textbf{correction} $F(x)$ ajoutée à son entrée.
+      \item Le bloc apprend une \textbf{correction} $r(x)$ ajoutée à son entrée.
       \item Le gradient passe par le raccourci : un réseau profond reste entraînable.
-      \item Si la résolution ou le nombre de canaux change, le raccourci est une convolution 1\x{}1.
+      \item Si la résolution ou le nombre de feature maps change, le raccourci est une convolution 1\x{}1.
     \end{itemize}
     \figsource{He et al., CVPR 2016.}
   \end{figtext}
@@ -363,7 +397,7 @@ python3.11 main.py --group GROUPE --depth 8 --width 16
       \draw[arr] (x.east) -- ++(16mm,0) |- (add.east);
     \end{tikzpicture}
   \nextcol
-    \wooclap Bloc résiduel du premier étage, convolutions sans biais.
+    \wooclap Bloc du premier étage, sans biais. « 16 vers 16 » : 16 feature maps en entrée, 16 en sortie.
     \begin{enumerate}
       \item Combien de paramètres dans une des convolutions ?
       \item Combien de MAC pour cette convolution ?
@@ -385,8 +419,21 @@ python3.11 main.py --group GROUPE --depth 8 --width 16
   \end{comparetable}
   \gap
   \begin{itemize}
-    \item 5 fois plus de MAC que la première convolution : 16 cartes en entrée au lieu de 3.
+    \item 5 fois plus de MAC que la première convolution : 16 feature maps en entrée au lieu de 3.
     \item L'addition ne coûte aucun MAC, mais l'entrée du bloc doit rester en mémoire jusqu'à elle.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Stride}
+  \centering
+  \input{fig/stride.tex}
+  \gap
+  \raggedright
+  \begin{itemize}
+    \item Le \textbf{stride} $s$ est le pas du filter : il avance de $s$ pixels entre deux positions.
+    \item Résolution de sortie : $H_s = H / s$, $W_s = W / s$. Avec $s = 2$ : 4 fois moins de positions, donc 4 fois moins de MAC.
+    \item Le nombre de paramètres ne dépend pas du stride.
   \end{itemize}
 \end{frame}
 
@@ -407,7 +454,7 @@ python3.11 main.py --group GROUPE --depth 8 --width 16
       \draw[arr] (sc.south) |- (add.east);
     \end{tikzpicture}
   \nextcol
-    \wooclap Premier bloc du deuxième étage. Stride 2 : le filtre avance de 2 pixels.
+    \wooclap Premier bloc du deuxième étage. « 16 vers 32 » : 16 feature maps en entrée, 32 en sortie.
     \begin{enumerate}
       \item Quelle est la forme de la sortie du bloc ?
       \item Paramètres et MAC de la première convolution ?
@@ -437,7 +484,7 @@ python3.11 main.py --group GROUPE --depth 8 --width 16
   \frametitle{Moyenne globale et couche dense}
   \begin{textfig}[0.6]
     \begin{itemize}
-      \item \textbf{Moyenne globale} : une valeur par carte. De 64\x{}8\x{}8 à 64 valeurs, sans paramètre.
+      \item \textbf{Moyenne globale} : de 64\x{}8\x{}8 à 64 valeurs, sans paramètre.
       \item \textbf{Couche dense} : $y = W x + b$. Chaque sortie est une somme pondérée de toutes les entrées.
       \item \textbf{Softmax} : transforme les 10 scores en probabilités.
     \end{itemize}
@@ -479,9 +526,9 @@ python3.11 main.py --group GROUPE --depth 8 --width 16
     & \thead{Paramètres} & \thead{MAC} \\
     \midrule
     \rowhead{Première convolution} & 432 & 0,44 M \\ \rowrule
-    \rowhead{Bloc 1 : 16 cartes, 32\x{}32} & 4\,608 & 4,72 M \\ \rowrule
-    \rowhead{Bloc 2 : 32 cartes, 16\x{}16} & ? & ? \\ \rowrule
-    \rowhead{Bloc 3 : 64 cartes, 8\x{}8} & ? & ? \\ \rowrule
+    \rowhead{Bloc 1 : 16 feature maps, 32\x{}32} & 4\,608 & 4,72 M \\ \rowrule
+    \rowhead{Bloc 2 : 32 feature maps, 16\x{}16} & ? & ? \\ \rowrule
+    \rowhead{Bloc 3 : 64 feature maps, 8\x{}8} & ? & ? \\ \rowrule
     \rowhead{Couche dense} & 650 & 640 \\
   \end{comparetable}
   \gap
@@ -498,9 +545,9 @@ python3.11 main.py --group GROUPE --depth 8 --width 16
     & \thead{Paramètres} & \thead{MAC} \\
     \midrule
     \rowhead{Première convolution} & 432 & 0,44 M \\ \rowrule
-    \rowhead{Bloc 1 : 16 cartes, 32\x{}32} & 4\,608 & 4,72 M \\ \rowrule
-    \rowhead{Bloc 2 : 32 cartes, 16\x{}16} & 14\,336 & 3,67 M \\ \rowrule
-    \rowhead{Bloc 3 : 64 cartes, 8\x{}8} & 57\,344 & 3,67 M \\ \rowrule
+    \rowhead{Bloc 1 : 16 feature maps, 32\x{}32} & 4\,608 & 4,72 M \\ \rowrule
+    \rowhead{Bloc 2 : 32 feature maps, 16\x{}16} & 14\,336 & 3,67 M \\ \rowrule
+    \rowhead{Bloc 3 : 64 feature maps, 8\x{}8} & 57\,344 & 3,67 M \\ \rowrule
     \rowhead{Couche dense} & 650 & 640 \\ \rowrule
     \rowhead{Total, avec 672 paramètres de BatchNorm} & 78\,042 & 12,5 M \\
   \end{comparetable}
@@ -513,7 +560,7 @@ python3.11 main.py --group GROUPE --depth 8 --width 16
   \nextcol
     ResNet-8, largeur 16 : 78\,042 paramètres, 12,5 millions de MAC.
     \begin{itemize}
-      \item \textbf{Paramètres} à la fin : beaucoup de canaux.
+      \item \textbf{Paramètres} à la fin : $F$ grand.
       \item \textbf{Calculs} au début : haute résolution.
     \end{itemize}
     \gap
@@ -543,6 +590,20 @@ python3.11 main.py --group GROUPE --depth 8 --width 16
 \end{frame}
 
 \begin{frame}
+  \frametitle{Descente de gradient}
+  \begin{figtext}[0.6][c]
+    \input{fig/descente.tex}
+  \nextcol
+    \[ W \leftarrow W - \eta \, \nabla_W \mathcal{L}(W) \]
+    \begin{itemize}
+      \item Ici, deux paramètres $w_1$ et $w_2$. ResNet-8 : 78\,042.
+      \item Le gradient donne la direction de plus forte pente ; $\eta$ règle la longueur du pas.
+      \item Deux initialisations, deux minima.
+    \end{itemize}
+  \end{figtext}
+\end{frame}
+
+\begin{frame}
   \frametitle{Descente de gradient stochastique}
   \[ W \leftarrow W - \eta \, \nabla_W \mathcal{L}_{\text{lot}}(W) \]
   \begin{itemize}
@@ -550,7 +611,7 @@ python3.11 main.py --group GROUPE --depth 8 --width 16
     \item $\eta$ est le \textbf{pas d'apprentissage} (\emph{learning rate}).
     \item Une \textbf{époque} : un passage sur les 50\,000 images, soit 391 mises à jour avec des lots de 128.
     \item \textbf{Momentum} : la mise à jour suit une moyenne glissante des gradients.
-    \item \textbf{Weight decay} : chaque poids est aussi tiré vers 0 (régularisation, jour 2).
+    \item \textbf{Weight decay} : chaque poids est aussi tiré vers 0 (régularisation, cet après-midi).
   \end{itemize}
 \end{frame}
 
@@ -617,7 +678,7 @@ for epoch in range(epochs):
     \texttt{-{}-learning\_rate} & 0,1 & pas initial ; il décroît en cosinus jusqu'à 0 \\ \rowrule
     \texttt{-{}-momentum} & 0,9 & inertie de la descente de gradient \\ \rowrule
     \texttt{-{}-weight\_decay} & 5e-4 & force de la régularisation des poids \\ \rowrule
-    \texttt{-{}-depth}, \texttt{-{}-width} & 18, 64 & architecture du ResNet \\
+    \texttt{-{}-blocks}, \texttt{-{}-widths} & 1 1 1, 16 & architecture du ResNet (partie suivante) \\
   \end{comparetable}
   \gap
   \aside{Entrées dans $[0, 1]$, sans normalisation : c'est aussi la convention du banc de mesure.}
@@ -664,10 +725,28 @@ for epoch in range(epochs):
   \gap
   \raggedright
   \begin{itemize}
-    \item Un étage : des blocs résiduels de même largeur. D'un étage au suivant, résolution divisée par 2, canaux multipliés par 2.
-    \item \texttt{-{}-width} : $w$, le nombre de canaux du premier étage.
-    \item \texttt{-{}-depth} : 8 (3 étages de 1 bloc), 14 (3 étages de 2 blocs) ou 18 (4 étages de 2 blocs).
+    \item Un étage : des blocs résiduels de même largeur (nombre de feature maps). D'un étage au suivant, la résolution est divisée par 2.
+    \item \texttt{-{}-blocks 1 1 1} : nombre de blocs de chaque étage. Profondeur : $2 \times$ blocs $+\,2$.
+    \item \texttt{-{}-widths 16} : largeur $w$ du premier étage, doublée à chaque étage. Ou une largeur par étage : \texttt{-{}-widths 24 40 96}.
   \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]
+  \frametitle{Arguments d'architecture de \texttt{main.py}}
+  \begin{comparetable}[\small]{l l L}
+    \thead{Argument} & \thead{Défaut} & \thead{Effet} \\
+    \midrule
+    \texttt{-{}-blocks} & \texttt{1 1 1} & blocs par étage ; autant d'étages que de valeurs \\ \rowrule
+    \texttt{-{}-widths} & \texttt{16} & feature maps par étage ; une valeur seule double à chaque étage \\ \rowrule
+    \texttt{-{}-groups} & \texttt{1} & groupes des convolutions 3\x{}3 des blocs (factorisation) \\ \rowrule
+    \texttt{-{}-separable} & non & convolutions séparables dans les blocs (factorisation) \\
+  \end{comparetable}
+\begin{lstlisting}[style=sh]
+python3.11 main.py --group GROUPE                             # ResNet-8
+python3.11 main.py --group GROUPE --blocks 2 2 2 --widths 64  # ResNet-14
+python3.11 main.py --group GROUPE --blocks 2 2 2 2 --widths 64 --export_only
+\end{lstlisting}
+  \aside{\texttt{-{}-export\_only} : paramètres, MAC et \texttt{architecture.onnx}, sans entraîner.}
 \end{frame}
 
 \begin{frame}
@@ -676,9 +755,9 @@ for epoch in range(epochs):
     & \multicolumn{2}{c}{\thead{Largeur 16}} & \multicolumn{2}{c}{\thead{Largeur 32}} & \multicolumn{2}{c}{\thead{Largeur 64}} \\
     & \thead{param.} & \thead{MAC} & \thead{param.} & \thead{MAC} & \thead{param.} & \thead{MAC} \\
     \midrule
-    \rowhead{ResNet-8} & 78 k & 12,5 M & 309 k & 49,1 M & 1,23 M & 195 M \\ \rowrule
-    \rowhead{ResNet-14} & 175 k & 26,7 M & 697 k & 106 M & 2,78 M & 421 M \\ \rowrule
-    \rowhead{ResNet-18} & 701 k & 35,0 M & 2,80 M & 139 M & 11,2 M & 555 M \\
+    \rowhead{ResNet-8 (\texttt{1 1 1})} & 78 k & 12,5 M & 309 k & 49,1 M & 1,23 M & 195 M \\ \rowrule
+    \rowhead{ResNet-14 (\texttt{2 2 2})} & 175 k & 26,7 M & 697 k & 106 M & 2,78 M & 421 M \\ \rowrule
+    \rowhead{ResNet-18 (\texttt{2 2 2 2})} & 701 k & 35,0 M & 2,80 M & 139 M & 11,2 M & 555 M \\
   \end{comparetable}
   \gap
   \begin{itemize}
@@ -692,23 +771,23 @@ for epoch in range(epochs):
   \frametitle{Exercice 2}
   \lead{ResNet-18 de largeur 64 : 11,2 millions de paramètres, 555 millions de MAC.}
   \begin{enumerate}
-    \item Le dernier étage a 2 blocs à 512 canaux, en 4\x{}4. Combien de paramètres ont ses convolutions ?
+    \item Le dernier étage a 2 blocs à 512 feature maps, en 4\x{}4. Combien de paramètres ont ses convolutions ?
     \item Quelle part des paramètres du réseau ? Quelle part des MAC ?
     \item Pour réduire la taille du réseau, par quel étage commencer ? Et pour sa latence ?
   \end{enumerate}
-  \aside{Le premier bloc de l'étage passe de 256 à 512 canaux avec un stride de 2 ; son raccourci est une convolution 1\x{}1.}
+  \aside{Le premier bloc de l'étage passe de 256 à 512 feature maps avec un stride de 2 ; son raccourci est une convolution 1\x{}1.}
 \end{frame}
 
 \begin{frame}
   \frametitle{Exercice 2 : réponses}
   \begin{enumerate}
-    \item Une convolution 3\x{}3 de 256 vers 512 canaux (1\,179\,648), trois de 512 vers 512 ($3 \times 2\,359\,296$),
+    \item Une convolution 3\x{}3 de 256 vers 512 (1\,179\,648), trois de 512 vers 512 ($3 \times 2\,359\,296$),
           un raccourci 1\x{}1 (131\,072). Total : \textbf{8\,388\,608}.
     \item \textbf{75\,\%} des paramètres. Chaque poids sert à 16 positions : 134 millions de MAC, \textbf{24\,\%} du total.
     \item La taille se joue dans le dernier étage. Les MAC sont répartis à peu près également entre les quatre étages.
   \end{enumerate}
   \gap
-  \keypoint{Doubler les canaux en divisant la résolution par 2 : mêmes MAC, 4 fois plus de paramètres.}
+  \keypoint{Doubler les feature maps en divisant la résolution par 2 : mêmes MAC, 4 fois plus de paramètres.}
 \end{frame}
 
 % ===========================================================================
@@ -728,14 +807,26 @@ for epoch in range(epochs):
 \end{frame}
 
 \begin{frame}
+  \frametitle{Calendrier du défi}
+  \begin{comparetable}[\small]{l L}
+    \rowhead{Mercredi après-midi} & Répartition de l'espace de recherche entre les groupes. Entraînements courts (30 époques). \\ \rowrule
+    \rowhead{Mercredi soir} & Chaque poste lance un entraînement long, qui tourne pendant la nuit. \\ \rowrule
+    \rowhead{Jeudi matin} & Chaque groupe présente ses expériences à la classe : questions posées, résultats, conclusions. \\ \rowrule
+    \rowhead{Ensuite} & Fin du travail commun. Chaque groupe choisit une technique différente à approfondir. \\
+  \end{comparetable}
+  \gap
+  \aside{La présentation s'appuie sur le tableau des runs de la classe : pas de diapositives à préparer.}
+\end{frame}
+
+\begin{frame}
   \frametitle{Leviers disponibles aujourd'hui}
   \begin{comparetable}[\small]{l L L}
     \thead{Levier} & \thead{Où} & \thead{Effet attendu} \\
     \midrule
-    \rowhead{Dimensionnement} & \texttt{-{}-depth}, \texttt{-{}-width}, \texttt{export\_onnx.py} & taille et précision \\ \rowrule
+    \rowhead{Dimensionnement} & \texttt{-{}-blocks}, \texttt{-{}-widths} & taille et précision \\ \rowrule
     \rowhead{Recette} & \texttt{-{}-epochs}, \texttt{-{}-learning\_rate}, \texttt{-{}-weight\_decay} & précision, à taille fixe \\ \rowrule
     \rowhead{Augmentation} & \texttt{-{}-mixup}, transformations de \texttt{main.py} & précision, à taille fixe \\ \rowrule
-    \rowhead{Factorisation} & \texttt{-{}-groups}, \texttt{resnet.py} & taille, à précision voisine \\
+    \rowhead{Factorisation} & \texttt{-{}-groups}, \texttt{-{}-separable} & taille, à précision voisine \\
   \end{comparetable}
 \end{frame}
 
@@ -752,7 +843,7 @@ for epoch in range(epochs):
   \end{comparetable}
   \gap
   \begin{itemize}
-    \item Une douzaine de postes : plus de cent entraînements courts possibles dans l'après-midi.
+    \item Une douzaine de postes : plus de cent entraînements courts possibles dans l'après-midi, puis une nuit d'entraînements longs.
   \end{itemize}
   \source{Mesuré sur une RTX 3060 de la salle, lots de 128.}
 \end{frame}
@@ -789,7 +880,7 @@ for epoch in range(epochs):
       \end{itemize}
     \end{infobox}
   \end{twocols}
-  \aside{Les résultats de la classe sont analysés et repris en cours le lendemain.}
+  \aside{C'est le support des présentations de jeudi matin.}
 \end{frame}
 
 % ===========================================================================
@@ -864,13 +955,13 @@ for epoch in range(epochs):
 
 \begin{frame}
   \frametitle{Fusion de la BatchNorm}
-  À l'inférence, la moyenne $\mu$ et la variance $\sigma^2$ sont figées. Pour un canal :
+  À l'inférence, la moyenne $\mu$ et la variance $\sigma^2$ sont figées. Pour une feature map :
   \[ y = \gamma \, \frac{(w * x) - \mu}{\sqrt{\sigma^2 + \epsilon}} + \beta
        \;=\; \underbrace{\frac{\gamma}{\sqrt{\sigma^2 + \epsilon}}\, w}_{w'} * x
        \;+\; \underbrace{\beta - \frac{\gamma\,\mu}{\sqrt{\sigma^2 + \epsilon}}}_{b'} \]
   \begin{itemize}
     \item Convolution puis BatchNorm : une seule convolution, de poids $w'$ et de biais $b'$.
-    \item 336 canaux normalisés : $78\,042 - 672 + 336 = 77\,706$ paramètres.
+    \item 336 feature maps normalisées : $78\,042 - 672 + 336 = 77\,706$ paramètres.
   \end{itemize}
   \gap
   \keypoint{Le réseau déployé est un graphe équivalent au réseau entraîné, simplifié pour l'inférence.}
@@ -924,7 +1015,7 @@ torch.onnx.export(
   \end{alertbox}
   \begin{itemize}
     \item Un modèle est classé à partir de 90\,\% de précision. Les modèles classés sont triés par latence.
-    \item Deux dépôts en attente au plus par groupe : la carte mesure un modèle à la fois.
+    \item Deux dépôts en attente au plus par groupe : la Raspberry Pi mesure un modèle à la fois.
     \item Une normalisation des entrées, si elle existe, doit être dans le modèle.
   \end{itemize}
 \end{frame}
@@ -964,7 +1055,7 @@ torch.onnx.export(
 \end{frame}
 
 \begin{frame}[fragile]
-  \frametitle{TP : premier modèle sur la carte}
+  \frametitle{TP : premier modèle sur la Raspberry Pi}
   \begin{labbox}{Déposer le modèle entraîné ce matin}
 \begin{lstlisting}[style=sh]
 python3.11 submit.py RUN.onnx --group GROUPE --code CODE
@@ -1032,22 +1123,14 @@ python3.11 submit.py RUN.onnx --group GROUPE --code CODE
 
 \begin{frame}
   \frametitle{Mixup et CutMix}
-  \begin{twocols}
-    \begin{infobox}{Mixup}
-      Deux images et leurs étiquettes sont mélangées :
-      \[ \tilde{x} = \lambda x_i + (1-\lambda)\, x_j \]
-      \[ \tilde{y} = \lambda y_i + (1-\lambda)\, y_j \]
-    \end{infobox}
-  \nextcol
-    \begin{infobox}{CutMix}
-      Un rectangle d'une image est collé dans l'autre. $\lambda$ est la part de surface conservée.
-    \end{infobox}
-  \end{twocols}
+  \centering
+  \input{fig/melange.tex}
+  \raggedright
   \begin{itemize}
-    \item Mixup : \texttt{-{}-mixup}. CutMix : à ajouter, avec \texttt{v2.CutMix}.
-    \item Une augmentation forte ralentit l'apprentissage : elle demande plus d'époques.
+    \item \textbf{Mixup} (Zhang et al., 2018) : $\tilde{x} = \lambda x_i + (1-\lambda)\, x_j$, étiquettes mélangées de même.
+    \item \textbf{CutMix} (Yun et al., 2019) : un rectangle d'une image collé dans l'autre ; $\lambda$ est la part de surface conservée.
+    \item \texttt{-{}-mixup} dans \texttt{main.py} ; CutMix à ajouter avec \texttt{v2.CutMix}. Une augmentation forte demande plus d'époques.
   \end{itemize}
-  \source{Zhang et al., mixup, ICLR 2018. Yun et al., CutMix, ICCV 2019.}
 \end{frame}
 
 % ===========================================================================
@@ -1055,10 +1138,10 @@ python3.11 submit.py RUN.onnx --group GROUPE --code CODE
 
 \begin{frame}
   \frametitle{Réduire le coût d'une convolution}
-  \[ \text{paramètres} = k^2 \, C_e \, C_s \qquad\qquad \text{MAC} = k^2 \, C_e \, C_s \, H_s \, W_s \]
+  \[ \text{paramètres} = k^2 \, F_e \, F_s \qquad\qquad \text{MAC} = k^2 \, F_e \, F_s \, H_s \, W_s \]
   \begin{enumerate}
-    \item \textbf{Réduire $C_e$ et $C_s$} là où la convolution 3\x{}3 opère : goulot entre deux convolutions 1\x{}1.
-    \item \textbf{Casser le produit $C_e \, C_s$} : chaque carte de sortie ne lit plus toutes les cartes d'entrée.
+    \item \textbf{Réduire $F_e$ et $F_s$} là où la convolution 3\x{}3 opère : goulot entre deux convolutions 1\x{}1.
+    \item \textbf{Casser le produit $F_e \, F_s$} : chaque feature map de sortie ne lit plus toutes les feature maps d'entrée.
           Convolution groupée, convolution séparable.
   \end{enumerate}
   \gap
@@ -1070,24 +1153,28 @@ python3.11 submit.py RUN.onnx --group GROUPE --code CODE
 
 \begin{frame}
   \frametitle{Convolution groupée}
-  \begin{figtext}[0.42][c]
+  \begin{figtext}[0.44][c]
     \begin{tikzpicture}[x=1mm, y=1mm]
       \foreach \i in {0,...,3} \node[hw, minimum size=5mm, minimum height=5mm, inner sep=0pt] (e\i) at (0,-\i*8) {};
-      \foreach \j in {0,...,3} \node[sw, minimum size=5mm, minimum height=5mm, inner sep=0pt] (s\j) at (30,-\j*8) {};
-      \foreach \i in {0,1} \foreach \j in {0,1} \draw[line width=0.7pt, draw=hwdark] (e\i) -- (s\j);
-      \foreach \i in {2,3} \foreach \j in {2,3} \draw[line width=0.7pt, draw=labdark] (e\i) -- (s\j);
-      \node[lbl] at (0,7) {$C_e$ cartes};
-      \node[lbl] at (30,7) {$C_s$ cartes};
-      \node[lbl] at (15,-31) {$g = 2$ groupes};
+      \foreach \j in {0,...,3} \node[sw, minimum size=5mm, minimum height=5mm, inner sep=0pt] (s\j) at (46,-\j*8) {};
+      \foreach \j in {0,1} {\filt[2]{20}{-\j*8-2.5}{5}{draw=hwdark, fill=hwlight, line width=0.5pt}}
+      \foreach \j in {2,3} {\filt[2]{20}{-\j*8-2.5}{5}{draw=labdark, fill=lablight, line width=0.5pt}}
+      \foreach \i in {0,1} \foreach \j in {0,1} \draw[line width=0.6pt, draw=hwdark] (e\i.east) -- (19.5,-\j*8);
+      \foreach \i in {2,3} \foreach \j in {2,3} \draw[line width=0.6pt, draw=labdark] (e\i.east) -- (19.5,-\j*8);
+      \foreach \j in {0,...,3} \draw[arr, line width=0.6pt] (27.5,-\j*8) -- (s\j.west);
+      \node[lbl] at (0,7) {$F_e = 4$};
+      \node[lbl] at (23,7) {4 filters de 2 kernels};
+      \node[lbl] at (46,7) {$F_s = 4$};
+      \node[lbl] at (23,-31) {$g = 2$ groupes};
     \end{tikzpicture}
   \nextcol
     \begin{itemize}
-      \item Les cartes sont réparties en $g$ groupes indépendants.
-      \item Chaque carte de sortie ne lit que les $C_e / g$ cartes de son groupe.
-      \item Paramètres et MAC \textbf{divisés par $g$}.
-      \item $g = C_e$ : une convolution \textbf{par canal} (\emph{depthwise}).
+      \item Les feature maps sont réparties en $g$ groupes indépendants.
+      \item Un filter n'a plus que $F_e / g$ kernels : il ne lit que les feature maps de son groupe.
+      \item Paramètres et MAC \textbf{divisés par $g$} : $k^2 \, F_e \, F_s / g$ paramètres.
+      \item $g = F_e$ : un seul kernel par filter (\emph{depthwise}).
     \end{itemize}
-    \lab{\texttt{-{}-groups 4} dans \texttt{main.py} : toutes les convolutions 3\x{}3 des blocs.}
+    \lab{\texttt{-{}-groups 4} : toutes les convolutions 3\x{}3 des blocs.}
   \end{figtext}
 \end{frame}
 
@@ -1095,19 +1182,19 @@ python3.11 submit.py RUN.onnx --group GROUPE --code CODE
   \frametitle{Convolution séparable en profondeur}
   \centering
   \begin{tikzpicture}[node distance=9mm]
-    \node[box] (x) {$C_e$ cartes};
-    \node[hw, right=of x] (dw) {conv 3\x{}3 par canal\\$9\,C_e$ paramètres};
-    \node[cfg, right=of dw] (pw) {conv 1\x{}1\\$C_e\,C_s$ paramètres};
-    \node[box, right=of pw] (y) {$C_s$ cartes};
+    \node[box] (x) {$F_e$ feature maps};
+    \node[hw, right=of x] (dw) {conv 3\x{}3 depthwise\\$9\,F_e$ paramètres};
+    \node[cfg, right=of dw] (pw) {conv 1\x{}1\\$F_e\,F_s$ paramètres};
+    \node[box, right=of pw] (y) {$F_s$ feature maps};
     \draw[arr] (x) -- (dw); \draw[arr] (dw) -- (pw); \draw[arr] (pw) -- (y);
   \end{tikzpicture}
-  \[ \frac{9\,C_e + C_e\,C_s}{9\,C_e\,C_s} = \frac{1}{C_s} + \frac{1}{9} \qquad \text{environ 8 fois moins dès que } C_s \geq 64 \]
+  \[ \frac{9\,F_e + F_e\,F_s}{9\,F_e\,F_s} = \frac{1}{F_s} + \frac{1}{9} \qquad \text{environ 8 fois moins dès que } F_s \geq 64 \]
 \begin{lstlisting}
 nn.Conv2d(c_in, c_in, 3, padding=1, groups=c_in, bias=False)
 nn.Conv2d(c_in, c_out, 1, bias=False)
 \end{lstlisting}
   \raggedright
-  \aside{La convolution 3\x{}3 traite l'espace, la convolution 1\x{}1 mélange les canaux. C'est la brique de MobileNet.}
+  \aside{La 3\x{}3 traite l'espace, la 1\x{}1 mélange les feature maps. C'est la brique de MobileNet. Dans \texttt{main.py} : \texttt{-{}-separable}.}
 \end{frame}
 
 \begin{frame}
@@ -1122,7 +1209,7 @@ nn.Conv2d(c_in, c_out, 1, bias=False)
     Convolution 1\x{}1, 64 vers 256 & 16\,384 \\ \rowrule
     \rowhead{Total} & 69\,632, soit 8,5 fois moins \\
   \end{comparetable}
-  \aside{C'est le bloc \emph{bottleneck} de ResNet-50. MobileNetV2 l'inverse : élargir en 1\x{}1, filtrer par canal, réduire en 1\x{}1.}
+  \aside{C'est le bloc \emph{bottleneck} de ResNet-50. MobileNetV2 l'inverse : élargir en 1\x{}1, convolution depthwise, réduire en 1\x{}1.}
 \end{frame}
 
 \begin{frame}
@@ -1148,8 +1235,8 @@ nn.Conv2d(c_in, c_out, 1, bias=False)
   \begin{comparetable}[\small]{l L}
     \rowhead{ResNeXt} & blocs résiduels à convolutions groupées \\ \rowrule
     \rowhead{MobileNet} & convolutions séparables partout ; proche de VGG-16 sur ImageNet avec 32 fois moins de paramètres \\ \rowrule
-    \rowhead{MobileNetV2} & goulot inversé : élargir en 1\x{}1, filtrer par canal, réduire en 1\x{}1 \\ \rowrule
-    \rowhead{ShuffleNet} & convolutions 1\x{}1 groupées, puis permutation des canaux entre groupes \\
+    \rowhead{MobileNetV2} & goulot inversé : élargir en 1\x{}1, convolution depthwise, réduire en 1\x{}1 \\ \rowrule
+    \rowhead{ShuffleNet} & convolutions 1\x{}1 groupées, puis permutation des feature maps entre groupes \\
   \end{comparetable}
   \gap
   \begin{itemize}
@@ -1164,13 +1251,13 @@ nn.Conv2d(c_in, c_out, 1, bias=False)
     \begin{enumerate}
       \item Choisir une famille d'architectures. Calculer paramètres et MAC avant de lancer.
       \item Entraîner 30 époques, déposer chaque modèle prometteur sur le banc.
-      \item Factoriser : \texttt{-{}-groups}, puis une convolution séparable dans \texttt{resnet.py}.
+      \item Factoriser : \texttt{-{}-groups}, \texttt{-{}-separable}.
       \item Noter la conclusion de chaque expérience dans les notes du run.
     \end{enumerate}
   \end{labbox}
   \begin{itemize}
-    \item Si le réseau n'est pas construit par \texttt{-{}-depth} et \texttt{-{}-width}, adapter \texttt{build\_model()} de \texttt{export\_onnx.py}.
-    \item En fin de séance, chaque poste lance un entraînement long (150 époques) du meilleur candidat de la classe ou d'une variante.
+    \item Pour une architecture hors de ces arguments (goulot, autre bloc) : modifier \texttt{resnet.py}.
+    \item En fin de séance, chaque poste lance un entraînement long (150 époques) pour la nuit : le meilleur candidat de la classe ou une variante.
   \end{itemize}
 \end{frame}
 
@@ -1178,13 +1265,13 @@ nn.Conv2d(c_in, c_out, 1, bias=False)
   \frametitle{À retenir}
   \begin{enumerate}
     \item Un réseau est un graphe d'opérateurs. Paramètres et MAC se calculent sans l'exécuter.
-    \item Convolution : $k^2 C_e C_s$ paramètres, fois le nombre de positions de sortie pour les MAC.
+    \item Convolution : $k^2 F_e F_s$ paramètres, fois le nombre de positions de sortie pour les MAC.
     \item Le réseau déployé est un graphe ONNX simplifié, exécuté par un moteur d'inférence.
     \item L'augmentation de données améliore la précision sans rien coûter à l'inférence.
     \item Factoriser réduit paramètres et MAC. Le gain en latence se mesure sur la cible.
   \end{enumerate}
   \gap
-  \keypoint{Jour 2 : exploiter les expériences de la classe, puis compresser un réseau entraîné.}
+  \keypoint{Jeudi matin : présentation des résultats du défi. Puis élagage, quantification, distillation.}
 \end{frame}
 
 \end{document}

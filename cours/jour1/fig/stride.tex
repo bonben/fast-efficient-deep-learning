@@ -1,0 +1,22 @@
+% Stride 1 et stride 2 : positions successives d'un kernel 3x3 sur une feature map 6x6 (padding 1)
+\begin{tikzpicture}[x=2.7mm, y=2.7mm]
+  \foreach \ox/\s/\n/\t in {0/1/6/{stride 1}, 23/2/3/{stride 2}} {
+    \begin{scope}[shift={(\ox,0)}]
+      \draw[draw=hwdark, dashed, line width=0.4pt] (-1,-1) rectangle (7,7);
+      \fill[hwlight] (0,0) rectangle (6,6);
+      \draw[draw=hwdark, line width=0.4pt] (0,0) grid[step=1] (6,6);
+      \draw[draw=markdark, line width=1.4pt] (-1,4) rectangle ++(3,3);
+      \draw[draw=labdark, line width=1.4pt] (-1+\s,4) rectangle ++(3,3);
+      \draw[arr] (8,3) -- (10.5,3);
+      \begin{scope}[shift={(11.5,3-\n/2)}]
+        \fill[swlight] (0,0) rectangle (\n,\n);
+        \fill[marklight] (0,\n-1) rectangle ++(1,1);
+        \fill[lablight] (1,\n-1) rectangle ++(1,1);
+        \draw[draw=swdark, line width=0.4pt] (0,0) grid[step=1] (\n,\n);
+      \end{scope}
+      \node[lbl, font=\footnotesize\bfseries] at (8,9) {\t};
+      \node[lbl] at (3,-2.5) {entrée 6\x{}6};
+      \node[lbl] at (11.5+\n/2,-2.5) {sortie \n\x{}\n};
+    \end{scope}
+  }
+\end{tikzpicture}
