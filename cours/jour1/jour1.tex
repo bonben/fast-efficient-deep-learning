@@ -13,6 +13,8 @@
 \lstset{language=Python}
 \newcommand{\x}{$\times$}
 \newcommand{\nb}[1]{\textbf{#1}}
+\newcommand{\couche}[4]{\node[#4, minimum width=#2mm, minimum height=#3mm, inner sep=0pt] at (#1,0) {};}
+\newcommand{\wooclap}{\imtatag{labdark}{WOOCLAP}\hspace{0.6em}}
 
 \title[Efficient Deep Learning, jour 1]{Efficient Deep Learning}
 \subtitle{Jour 1 : réseaux, complexité, entraînement, déploiement, factorisation}
@@ -44,8 +46,8 @@
     \thead{Début} & \thead{Durée} & \thead{Contenu} \\
     \midrule
     0 h 00 & 25 min & Mise en route, premier entraînement lancé \\ \rowrule
-    0 h 25 & 105 min & Contexte. Rappels : réseau, complexité, entraînement \\ \rowrule
-    2 h 20 & 40 min & ResNet, dimensionnement. Lancement du défi collectif \\ \rowrule
+    0 h 25 & 105 min & Contexte. Un ResNet couche par couche (Wooclap). Entraînement \\ \rowrule
+    2 h 20 & 40 min & Dimensionnement. Lancement du défi collectif \\ \rowrule
     3 h 00 & 60 min & ONNX, banc de mesure. TP : un premier modèle sur la carte \\ \rowrule
     4 h 00 & 30 min & Régularisation et augmentation de données \\ \rowrule
     4 h 30 & 40 min & Factorisation \\ \rowrule
@@ -134,29 +136,44 @@ python3.11 main.py --group GROUPE --depth 8 --width 16
 \end{frame}
 
 % ===========================================================================
-\section{Rappels : un réseau de neurones}
+\section{Un ResNet, couche par couche}
 
 \begin{frame}
-  \frametitle{Réseau de neurones}
-  \lead{Une fonction paramétrée $y = f_W(x)$, composée d'opérateurs simples.}
+  \frametitle{ResNet-8 de largeur 16 : vue d'ensemble}
   \centering
-  \begin{tikzpicture}[node distance=4.5mm]
-    \node[box] (x) {$x$\\image};
-    \node[hw, right=of x] (c1) {conv.\\$W_1$};
-    \node[sw, right=of c1] (r1) {ReLU};
-    \node[hw, right=of r1] (c2) {conv.\\$W_2$};
-    \node[sw, right=of c2] (r2) {ReLU};
-    \node[kern, right=of r2] (p) {moyenne\\spatiale};
-    \node[hw, right=of p] (d) {dense\\$W_3$};
-    \node[box, right=of d] (y) {$y$\\scores};
-    \foreach \a/\b in {x/c1,c1/r1,r1/c2,c2/r2,r2/p,p/d,d/y} \draw[arr] (\a) -- (\b);
+  \begin{tikzpicture}[x=0.95mm, y=1mm]
+    \node[box, minimum width=5mm, minimum height=22mm, inner sep=0pt] (img) at (0,0) {};
+    \couche{11}{3}{22}{hw}
+    \couche{24}{3}{22}{hw} \couche{30}{3}{22}{hw} \node[kern, circle, minimum size=4.5mm, minimum height=0pt, inner sep=0pt] (a1) at (38,0) {$+$};
+    \couche{50}{5}{14}{hw} \couche{58}{5}{14}{hw} \node[kern, circle, minimum size=4.5mm, minimum height=0pt, inner sep=0pt] (a2) at (67,0) {$+$};
+    \couche{81}{8}{8}{hw} \couche{92}{8}{8}{hw} \node[kern, circle, minimum size=4.5mm, minimum height=0pt, inner sep=0pt] (a3) at (103,0) {$+$};
+    \couche{114}{3}{8}{sw}
+    \couche{126}{3}{8}{cfg}
+    \node[box, minimum width=3mm, minimum height=5mm, inner sep=0pt] (out) at (137,0) {};
+    % flux principal
+    \foreach \a/\b in {2.5/9.5,12.5/22.5,25.5/28.5,31.5/35.7,40.3/47.5,52.5/55.5,60.5/64.7,69.3/77,85/88,96/100.7,105.3/112.5,115.5/124.5,127.5/135.5}
+      \draw[arr, line width=0.6pt] (\a,0) -- (\b,0);
+    % raccourcis
+    \draw[arr, line width=0.6pt] (18,0) -- (18,15) -- (38,15) -- (a1.north);
+    \draw[arr, line width=0.6pt] (44,0) -- (44,15) -- (67,15) -- (a2.north);
+    \draw[arr, line width=0.6pt] (73.5,0) -- (73.5,15) -- (103,15) -- (a3.north);
+    \node[labn, minimum width=7mm, minimum height=4mm, inner sep=0.5pt, font=\scriptsize] at (55.5,15) {1\x{}1};
+    \node[labn, minimum width=7mm, minimum height=4mm, inner sep=0.5pt, font=\scriptsize] at (88,15) {1\x{}1};
+    % étiquettes
+    \node[lbl] at (0,-14.5) {image};
+    \node[lbl] at (11,-14.5) {conv};
+    \node[lbl] at (29,-16) {bloc 1\\16\x{}32\x{}32};
+    \node[lbl] at (56,-16) {bloc 2\\32\x{}16\x{}16};
+    \node[lbl] at (88,-16) {bloc 3\\64\x{}8\x{}8};
+    \node[lbl] at (114,-14.5) {moyenne};
+    \node[lbl] at (126,-14.5) {dense};
+    \node[lbl] at (137,-14.5) {scores};
   \end{tikzpicture}
   \gap
   \raggedright
   \begin{itemize}
-    \item Un réseau est un \textbf{graphe d'opérateurs} ; des tenseurs circulent sur les arêtes.
-    \item Certains opérateurs portent des \textbf{paramètres} $W$, d'autres non.
-    \item Graphe et paramètres décrivent tout le modèle : c'est le contenu d'un fichier ONNX.
+    \item Hauteur d'une barre : résolution. Largeur : nombre de cartes. Chaque barre bleue est une convolution 3\x{}3 suivie d'une BatchNorm.
+    \item C'est le réseau qui s'entraîne en ce moment : \nb{78\,042 paramètres}.
   \end{itemize}
 \end{frame}
 
@@ -187,27 +204,6 @@ python3.11 main.py --group GROUPE --depth 8 --width 16
 \end{frame}
 
 \begin{frame}
-  \frametitle{Couche dense}
-  \begin{textfig}[0.6]
-    \[ y = W x + b, \qquad x \in \mathbb{R}^{n_e},\quad y \in \mathbb{R}^{n_s} \]
-    \begin{itemize}
-      \item Chaque sortie est une somme pondérée de toutes les entrées.
-      \item \textbf{Paramètres} : $n_e \, n_s + n_s$
-      \item \textbf{MAC} : $n_e \, n_s$
-    \end{itemize}
-    \aside{Dans les ResNet du TP, une seule couche dense, la dernière : 64 entrées et 10 sorties pour le ResNet-8 de largeur 16.}
-  \nextcol
-    \begin{tikzpicture}[x=1mm, y=1mm]
-      \foreach \i in {0,...,4} \node[hw, minimum size=5mm, minimum height=5mm, inner sep=0pt] (e\i) at (0,-\i*8) {};
-      \foreach \j in {0,...,2} \node[sw, minimum size=5mm, minimum height=5mm, inner sep=0pt] (s\j) at (30,-8-\j*8) {};
-      \foreach \i in {0,...,4} \foreach \j in {0,...,2} \draw[line width=0.4pt] (e\i) -- (s\j);
-      \node[lbl] at (0,7) {$n_e$ entrées};
-      \node[lbl] at (30,-1) {$n_s$ sorties};
-    \end{tikzpicture}
-  \end{textfig}
-\end{frame}
-
-\begin{frame}
   \frametitle{Convolution}
   \centering
   \begin{tikzpicture}[x=0.8mm, y=0.8mm]
@@ -234,6 +230,43 @@ python3.11 main.py --group GROUPE --depth 8 --width 16
 \end{frame}
 
 \begin{frame}
+  \frametitle{Question 1 : première convolution}
+  \begin{figtext}[0.5][c]
+    \begin{tikzpicture}[x=0.8mm, y=0.8mm]
+      \foreach \k in {2,1,0} \draw[draw=hwdark, fill=hwlight, line width=0.6pt] (\k*2,\k*2) rectangle ++(24,24);
+      \draw[draw=markdark, fill=marklight, line width=1.2pt] (6,8) rectangle ++(8,8);
+      \node[lbl] at (14,-5) {3 cartes 32\x{}32};
+      \foreach \k in {5,4,3,2,1,0} \draw[draw=swdark, fill=swlight, line width=0.6pt] (48+\k*2,\k*2) rectangle ++(24,24);
+      \draw[draw=markdark, fill=marklight, line width=1.2pt] (58,10) rectangle ++(3,3);
+      \node[lbl] at (66,-5) {16 cartes 32\x{}32};
+      \draw[arr] (32,13) -- node[above, lbl] {3\x{}3} (45,13);
+    \end{tikzpicture}
+  \nextcol
+    \wooclap Convolution 3\x{}3, padding 1, sans biais.
+    \begin{enumerate}
+      \item Combien de poids dans \textbf{un} filtre ?
+      \item Combien de multiplications pour \textbf{une} valeur de sortie ?
+      \item Combien de paramètres pour la couche ?
+      \item Combien de MAC pour la couche ?
+    \end{enumerate}
+  \end{figtext}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Question 1 : réponses}
+  \begin{comparetable}[\small]{L r L}
+    & \thead{Réponse} & \thead{Calcul} \\
+    \midrule
+    \rowhead{Poids d'un filtre} & 27 & $3 \times 3 \times 3$ \\ \rowrule
+    \rowhead{Multiplications pour une valeur} & 27 & un produit par poids du filtre \\ \rowrule
+    \rowhead{Paramètres de la couche} & 432 & 16 filtres de 27 poids \\ \rowrule
+    \rowhead{MAC de la couche} & 442\,368 & $432 \times 32 \times 32$ \\
+  \end{comparetable}
+  \gap
+  \keypoint{Un élément de sortie coûte $k^2 C_e$ multiplications. La couche en produit $C_s \times H_s \times W_s$.}
+\end{frame}
+
+\begin{frame}
   \frametitle{Convolution : paramètres et opérations}
   \begin{twocols}
     \begin{infobox}{Paramètres (sans biais)}
@@ -254,45 +287,223 @@ python3.11 main.py --group GROUPE --depth 8 --width 16
 \end{frame}
 
 \begin{frame}
-  \frametitle{Exercice 1}
-  \lead{Nombre de paramètres et de MAC de chaque couche, sans biais pour les convolutions.}
+  \frametitle{BatchNorm et ReLU}
+  \begin{twocols}
+    \begin{infobox}{BatchNorm}
+      Pour chaque canal, normalisation puis gain $\gamma$ et décalage $\beta$ appris :
+      \[ y = \gamma \, \frac{x - \mu}{\sqrt{\sigma^2 + \epsilon}} + \beta \]
+      Entraînement plus rapide et plus stable.
+    \end{infobox}
+  \nextcol
+    \begin{infobox}{ReLU}
+      \[ y = \max(0, x) \]
+      La non-linéarité : sans elle, deux convolutions de suite n'en font qu'une.
+    \end{infobox}
+  \end{twocols}
+  \wooclap Après la première convolution : 16 cartes 32\x{}32.
   \begin{enumerate}
-    \item Couche dense, 64 entrées, 10 sorties, avec biais.
-    \item Convolution 3\x{}3, 16 canaux vers 32, stride 2, padding 1, entrée $16 \times 32 \times 32$.
-    \item La même convolution avec un stride de 1.
-    \item Convolution 1\x{}1, 16 canaux vers 32, stride 2, entrée $16 \times 32 \times 32$.
+    \item Combien de paramètres appris dans la BatchNorm ? Dans la ReLU ?
+    \item Combien d'opérations par valeur pour chacune, à l'inférence ?
   \end{enumerate}
-  \aside{Les couches 1, 2 et 4 sont dans le ResNet-8 de largeur 16 qui s'entraîne en ce moment.}
 \end{frame}
 
 \begin{frame}
-  \frametitle{Exercice 1 : réponses}
-  \begin{comparetable}[\small]{L l r r}
-    & \thead{Sortie} & \thead{Paramètres} & \thead{MAC} \\
+  \frametitle{Question 2 : réponses}
+  \begin{comparetable}[\small]{l r L}
+    & \thead{Paramètres} & \thead{Opérations par valeur, à l'inférence} \\
     \midrule
-    \rowhead{1. Dense 64 vers 10} & $10$ & $64 \times 10 + 10 = 650$ & 640 \\ \rowrule
-    \rowhead{2. Conv 3\x{}3, stride 2} & $32 \times 16 \times 16$ & $9 \times 16 \times 32 = 4\,608$ & 1\,179\,648 \\ \rowrule
-    \rowhead{3. Conv 3\x{}3, stride 1} & $32 \times 32 \times 32$ & 4\,608 & 4\,718\,592 \\ \rowrule
-    \rowhead{4. Conv 1\x{}1, stride 2} & $32 \times 16 \times 16$ & $16 \times 32 = 512$ & 131\,072 \\
+    \rowhead{BatchNorm, 16 canaux} & 32 & une multiplication et une addition : $\mu$ et $\sigma$ sont figées \\ \rowrule
+    \rowhead{ReLU} & 0 & une comparaison \\
   \end{comparetable}
   \gap
   \begin{itemize}
-    \item Couches 1 et 4 : nombre de paramètres voisin, 200 fois plus de MAC pour la convolution.
-    \item Couches 2 et 3 : mêmes paramètres, seule la résolution de sortie change.
+    \item Ni l'une ni l'autre ne compte dans les MAC, mais chacune lit et écrit les 16\,384 valeurs du tenseur.
+    \item À l'inférence, la BatchNorm est une transformation affine fixe : elle se fusionne dans la convolution qui la précède (partie ONNX).
   \end{itemize}
 \end{frame}
 
 \begin{frame}
-  \frametitle{Opérateurs sans paramètres, ou presque}
-  \begin{comparetable}[\small]{l L l}
-    & \thead{Rôle} & \thead{Paramètres} \\
+  \frametitle{Bloc résiduel}
+  \begin{figtext}[0.46][c]
+    \begin{tikzpicture}[node distance=2.1mm, every node/.append style={minimum height=5.4mm}]
+      \node[box] (x) {$x$};
+      \node[hw, below=of x, minimum width=34mm] (c1) {conv 3\x{}3, BatchNorm};
+      \node[sw, below=of c1, minimum width=34mm] (r1) {ReLU};
+      \node[hw, below=of r1, minimum width=34mm] (c2) {conv 3\x{}3, BatchNorm};
+      \node[kern, below=of c2, minimum width=10mm] (add) {$+$};
+      \node[sw, below=of add, minimum width=34mm] (r2) {ReLU};
+      \draw[arr] (x) -- (c1); \draw[arr] (c1) -- (r1); \draw[arr] (r1) -- (c2);
+      \draw[arr] (c2) -- (add); \draw[arr] (add) -- (r2);
+      \draw[arr] (x.east) -- ++(22mm,0) |- (add.east);
+      \node[lbl, rotate=90] at ($(x.east)+(25mm,-18mm)$) {raccourci};
+    \end{tikzpicture}
+  \nextcol
+    \[ y = \mathrm{ReLU}\big(F(x) + x\big) \]
+    \begin{itemize}
+      \item Le bloc apprend une \textbf{correction} $F(x)$ ajoutée à son entrée.
+      \item Le gradient passe par le raccourci : un réseau profond reste entraînable.
+      \item Si la résolution ou le nombre de canaux change, le raccourci est une convolution 1\x{}1.
+    \end{itemize}
+    \figsource{He et al., CVPR 2016.}
+  \end{figtext}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Question 3 : bloc 1}
+  \begin{figtext}[0.5][c]
+    \begin{tikzpicture}[node distance=2.4mm, every node/.append style={minimum height=5.6mm}]
+      \node[box] (x) {16\x{}32\x{}32};
+      \node[hw, below=of x, minimum width=38mm] (c1) {conv 3\x{}3, 16 vers 16, BN};
+      \node[sw, below=of c1, minimum width=38mm] (r1) {ReLU};
+      \node[hw, below=of r1, minimum width=38mm] (c2) {conv 3\x{}3, 16 vers 16, BN};
+      \node[kern, below=of c2, minimum width=10mm] (add) {$+$};
+      \node[sw, below=of add, minimum width=38mm] (r2) {ReLU};
+      \draw[arr] (x) -- (c1); \draw[arr] (c1) -- (r1); \draw[arr] (r1) -- (c2);
+      \draw[arr] (c2) -- (add); \draw[arr] (add) -- (r2);
+      \draw[arr] (x.east) -- ++(16mm,0) |- (add.east);
+    \end{tikzpicture}
+  \nextcol
+    \wooclap Bloc résiduel du premier étage, convolutions sans biais.
+    \begin{enumerate}
+      \item Combien de paramètres dans une des convolutions ?
+      \item Combien de MAC pour cette convolution ?
+      \item Combien de paramètres dans le bloc, BatchNorm comprises ?
+      \item Combien de paramètres dans le raccourci ?
+    \end{enumerate}
+  \end{figtext}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Question 3 : réponses}
+  \begin{comparetable}[\small]{L r L}
+    & \thead{Réponse} & \thead{Calcul} \\
     \midrule
-    \rowhead{ReLU} & $\max(0, x)$, la non-linéarité & 0 \\ \rowrule
-    \rowhead{BatchNorm} & normalise chaque canal ; gain $\gamma$, décalage $\beta$ & $2\,C$ \\ \rowrule
-    \rowhead{Moyenne globale} & une valeur par canal : de $C \times H \times W$ à $C$ & 0 \\ \rowrule
-    \rowhead{Addition} & somme de deux tenseurs de même forme & 0 \\
+    \rowhead{Paramètres d'une convolution} & 2\,304 & $9 \times 16 \times 16$ \\ \rowrule
+    \rowhead{MAC d'une convolution} & 2\,359\,296 & $2\,304 \times 32 \times 32$ \\ \rowrule
+    \rowhead{Paramètres du bloc} & 4\,672 & $2 \times 2\,304 + 2 \times 32$ \\ \rowrule
+    \rowhead{Paramètres du raccourci} & 0 & l'entrée est additionnée telle quelle \\
   \end{comparetable}
-  \keypoint{Aucun MAC, mais un coût réel : chaque opérateur lit et écrit tout le tenseur.}
+  \gap
+  \begin{itemize}
+    \item 5 fois plus de MAC que la première convolution : 16 cartes en entrée au lieu de 3.
+    \item L'addition ne coûte aucun MAC, mais l'entrée du bloc doit rester en mémoire jusqu'à elle.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Question 4 : changement d'étage}
+  \begin{figtext}[0.5][c]
+    \begin{tikzpicture}[node distance=2.4mm, every node/.append style={minimum height=5.6mm}]
+      \node[box] (x) {16\x{}32\x{}32};
+      \node[hw, below=of x, minimum width=38mm] (c1) {conv 3\x{}3, 16 vers 32, stride 2};
+      \node[sw, below=of c1, minimum width=38mm] (r1) {ReLU};
+      \node[hw, below=of r1, minimum width=38mm] (c2) {conv 3\x{}3, 32 vers 32};
+      \node[kern, below=of c2, minimum width=10mm] (add) {$+$};
+      \node[sw, below=of add, minimum width=38mm] (r2) {ReLU};
+      \node[labn, right=4mm of r1, minimum width=14mm, align=center] (sc) {conv 1\x{}1\\stride 2};
+      \draw[arr] (x) -- (c1); \draw[arr] (c1) -- (r1); \draw[arr] (r1) -- (c2);
+      \draw[arr] (c2) -- (add); \draw[arr] (add) -- (r2);
+      \draw[arr] (x.east) -| (sc.north);
+      \draw[arr] (sc.south) |- (add.east);
+    \end{tikzpicture}
+  \nextcol
+    \wooclap Premier bloc du deuxième étage. Stride 2 : le filtre avance de 2 pixels.
+    \begin{enumerate}
+      \item Quelle est la forme de la sortie du bloc ?
+      \item Paramètres et MAC de la première convolution ?
+      \item Paramètres et MAC de la seconde ?
+      \item Paramètres et MAC du raccourci ?
+    \end{enumerate}
+  \end{figtext}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Question 4 : réponses}
+  \begin{comparetable}[\small]{L l r r}
+    & \thead{Sortie} & \thead{Paramètres} & \thead{MAC} \\
+    \midrule
+    \rowhead{Conv 3\x{}3, 16 vers 32, stride 2} & 32\x{}16\x{}16 & $9 \times 16 \times 32 = 4\,608$ & 1\,179\,648 \\ \rowrule
+    \rowhead{Conv 3\x{}3, 32 vers 32} & 32\x{}16\x{}16 & $9 \times 32 \times 32 = 9\,216$ & 2\,359\,296 \\ \rowrule
+    \rowhead{Raccourci 1\x{}1, stride 2} & 32\x{}16\x{}16 & $16 \times 32 = 512$ & 131\,072 \\
+  \end{comparetable}
+  \gap
+  \begin{itemize}
+    \item Le raccourci doit produire la même forme que la branche principale : d'où la convolution 1\x{}1 de stride 2.
+    \item Seconde convolution : 4 fois plus de paramètres qu'au bloc 1, 4 fois moins de positions. Mêmes MAC.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Moyenne globale et couche dense}
+  \begin{textfig}[0.6]
+    \begin{itemize}
+      \item \textbf{Moyenne globale} : une valeur par carte. De 64\x{}8\x{}8 à 64 valeurs, sans paramètre.
+      \item \textbf{Couche dense} : $y = W x + b$. Chaque sortie est une somme pondérée de toutes les entrées.
+      \item \textbf{Softmax} : transforme les 10 scores en probabilités.
+    \end{itemize}
+    \wooclap Couche dense, 64 entrées, 10 sorties, avec biais.
+    \begin{enumerate}
+      \item Multiplications pour \textbf{une} sortie ?
+      \item Paramètres et MAC de la couche ?
+    \end{enumerate}
+  \nextcol
+    \begin{tikzpicture}[x=1mm, y=1mm]
+      \foreach \i in {0,...,4} \node[hw, minimum size=5mm, minimum height=5mm, inner sep=0pt] (e\i) at (0,-\i*8) {};
+      \foreach \j in {0,...,2} \node[sw, minimum size=5mm, minimum height=5mm, inner sep=0pt] (s\j) at (30,-8-\j*8) {};
+      \foreach \i in {0,...,4} \foreach \j in {0,...,2} \draw[line width=0.4pt] (e\i) -- (s\j);
+      \node[lbl] at (0,7) {$n_e$ entrées};
+      \node[lbl] at (30,-1) {$n_s$ sorties};
+    \end{tikzpicture}
+  \end{textfig}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Question 5 : réponses}
+  \begin{comparetable}[\small]{L r L}
+    & \thead{Réponse} & \thead{Calcul} \\
+    \midrule
+    \rowhead{Multiplications pour une sortie} & 64 & une par entrée \\ \rowrule
+    \rowhead{Paramètres de la couche} & 650 & $64 \times 10 + 10$ \\ \rowrule
+    \rowhead{MAC de la couche} & 640 & $64 \times 10$ \\
+  \end{comparetable}
+  \gap
+  \begin{itemize}
+    \item Un nombre de paramètres voisin de celui du raccourci 1\x{}1 du bloc 2 (512), pour 200 fois moins de MAC.
+    \item Une convolution réutilise ses poids à chaque position. Une couche dense ne les utilise qu'une fois.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Question 6 : le réseau entier}
+  \begin{comparetable}[\small]{L r r}
+    & \thead{Paramètres} & \thead{MAC} \\
+    \midrule
+    \rowhead{Première convolution} & 432 & 0,44 M \\ \rowrule
+    \rowhead{Bloc 1 : 16 cartes, 32\x{}32} & 4\,608 & 4,72 M \\ \rowrule
+    \rowhead{Bloc 2 : 32 cartes, 16\x{}16} & ? & ? \\ \rowrule
+    \rowhead{Bloc 3 : 64 cartes, 8\x{}8} & ? & ? \\ \rowrule
+    \rowhead{Couche dense} & 650 & 640 \\
+  \end{comparetable}
+  \gap
+  \wooclap Sans compter les BatchNorm.
+  \begin{enumerate}
+    \item Quel bloc a le plus de paramètres ? Quelle part du total, à peu près ?
+    \item Quel bloc demande le plus de MAC ?
+  \end{enumerate}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Question 6 : réponses}
+  \begin{comparetable}[\small]{L r r}
+    & \thead{Paramètres} & \thead{MAC} \\
+    \midrule
+    \rowhead{Première convolution} & 432 & 0,44 M \\ \rowrule
+    \rowhead{Bloc 1 : 16 cartes, 32\x{}32} & 4\,608 & 4,72 M \\ \rowrule
+    \rowhead{Bloc 2 : 32 cartes, 16\x{}16} & 14\,336 & 3,67 M \\ \rowrule
+    \rowhead{Bloc 3 : 64 cartes, 8\x{}8} & 57\,344 & 3,67 M \\ \rowrule
+    \rowhead{Couche dense} & 650 & 640 \\ \rowrule
+    \rowhead{Total, avec 672 paramètres de BatchNorm} & 78\,042 & 12,5 M \\
+  \end{comparetable}
 \end{frame}
 
 \begin{frame}
@@ -434,33 +645,7 @@ for epoch in range(epochs):
 \end{frame}
 
 % ===========================================================================
-\section{ResNet}
-
-\begin{frame}
-  \frametitle{Bloc résiduel}
-  \begin{figtext}[0.46][c]
-    \begin{tikzpicture}[node distance=2.1mm, every node/.append style={minimum height=5.4mm}]
-      \node[box] (x) {$x$};
-      \node[hw, below=of x, minimum width=34mm] (c1) {conv 3\x{}3, BatchNorm};
-      \node[sw, below=of c1, minimum width=34mm] (r1) {ReLU};
-      \node[hw, below=of r1, minimum width=34mm] (c2) {conv 3\x{}3, BatchNorm};
-      \node[kern, below=of c2, minimum width=10mm] (add) {$+$};
-      \node[sw, below=of add, minimum width=34mm] (r2) {ReLU};
-      \draw[arr] (x) -- (c1); \draw[arr] (c1) -- (r1); \draw[arr] (r1) -- (c2);
-      \draw[arr] (c2) -- (add); \draw[arr] (add) -- (r2);
-      \draw[arr] (x.east) -- ++(22mm,0) |- (add.east);
-      \node[lbl, rotate=90] at ($(x.east)+(25mm,-18mm)$) {raccourci};
-    \end{tikzpicture}
-  \nextcol
-    \[ y = \mathrm{ReLU}\big(F(x) + x\big) \]
-    \begin{itemize}
-      \item Le bloc apprend une \textbf{correction} $F(x)$ ajoutée à son entrée.
-      \item Le gradient passe par le raccourci : un réseau profond reste entraînable.
-      \item Si la résolution ou le nombre de canaux change, le raccourci est une convolution 1\x{}1.
-    \end{itemize}
-    \figsource{He et al., CVPR 2016.}
-  \end{figtext}
-\end{frame}
+\section{Dimensionnement}
 
 \begin{frame}
   \frametitle{ResNet du dépôt}
