@@ -14,6 +14,7 @@ from urllib.parse import parse_qs, urlparse
 ICI = os.path.dirname(os.path.abspath(__file__))
 VERROU = threading.Lock()
 ETAT = {"question": None, "phase": "attente"}   # phase : attente, ouverte, fermee, corrigee
+PRESENTS = {}                                   # (groupe, nom) -> date du dernier passage
 
 
 def cle():
@@ -87,7 +88,7 @@ async function envoyer(v){
 }
 async function maj(){
   if(!localStorage.groupe||!localStorage.nom){zone.innerHTML="<p class=note>Indiquer le groupe et le prénom.</p>";return}
-  let e; try{e=await (await fetch("etat")).json()}catch(x){return}
+  let e; try{e=await (await fetch("etat?groupe="+encodeURIComponent(localStorage.groupe)+"&nom="+encodeURIComponent(localStorage.nom))).json()}catch(x){return}
   const s=e.question+"|"+e.phase+"|"+(envoye[e.question]||"");
   if(s===sig)return;            // rien de nouveau : on ne touche pas à la saisie en cours
   sig=s; cur=e.question;
@@ -122,6 +123,9 @@ class H(BaseHTTPRequestHandler):
         if chemin == "/":
             return self.envoi(PAGE.replace('%s', ETUDIANT))
         if chemin == "/etat":
+            g, n = arg.get("groupe", [""])[0].strip()[:40], arg.get("nom", [""])[0].strip()[:40]
+            if g and n:
+                PRESENTS[(g, n)] = time.time()
             q = question(ETAT["question"]) if ETAT["question"] else None
             e = {"question": None, "phase": ETAT["phase"]}
             if q:
@@ -133,7 +137,7 @@ class H(BaseHTTPRequestHandler):
         if chemin.startswith("/images/"):
             p = os.path.join(ICI, "images", os.path.basename(chemin))
             if os.path.isfile(p):
-                return self.envoi(open(p, "rb").read(), "image/png")
+                return self.envoi(open(p, "rb").read(), "image/svg+xml" if p.endswith(".svg") else "image/png")
             return self.envoi("absent", code=404)
         if chemin == "/prof":
             if arg.get("cle", [""])[0] != cle():
@@ -152,16 +156,30 @@ class H(BaseHTTPRequestHandler):
 
     def prof(self):
         k = cle(); qs = questions(); cur = question(ETAT["question"]) if ETAT["question"] else None
-        h = ["<meta http-equiv=refresh content=3>", "<h1>Quiz : pilotage</h1>"]
+        h = ["<meta http-equiv=refresh content=3>"]
+        actifs = sorted(k for k, t in PRESENTS.items() if time.time() - t < 15)
+        if not cur:   # page d'accueil à projeter : adresse, QR code, participants connectés
+            p = os.path.join(ICI, "adresse.txt")
+            url = open(p).read().strip() if os.path.exists(p) else ""
+            groupes = sorted({g for g, _ in actifs})
+            h.append("<div style='text-align:center'><h1 style='font-size:2rem'>Efficient Deep Learning : quiz</h1>"
+                     f"<p style='font-size:1.9rem;margin:.3em'><b>{html.escape(url)}</b></p>"
+                     "<img src='images/qr.svg' style='width:340px;border:0'>"
+                     "<p class=q>Indiquer votre groupe et votre prénom, puis attendre la première question.</p>"
+                     f"<p class=note style='font-size:1.3rem'><b>{len(actifs)}</b> participant(s) connecté(s)"
+                     + (" : " + html.escape(", ".join(f"{g} ({sum(1 for a, _ in actifs if a == g)})" for g in groupes)) if groupes else "")
+                     + f"</p><a href='prof?cle={k}&action=ouvrir&q={qs[0]['id']}'><button>Commencer ({qs[0]['id']})</button></a></div>")
+        else:
+            h.append("<h1>Quiz : pilotage</h1>")
         if cur:
             r = resume(cur); total = sum(n for _, n, _ in r); montre = ETAT["phase"] == "corrigee"
             h.append(f"<p class=q><b>{cur['id']}</b> {html.escape(cur['texte'])}</p>")
-            h.append(f"<p class=note>{total} réponse(s). Phase : {ETAT['phase']}.</p>")
+            h.append(f"<p class=note>{total} réponse(s) sur {len(actifs)} connecté(s). Phase : {ETAT['phase']}.</p>")
             suiv = next((qs[i + 1]["id"] for i, q in enumerate(qs) if q["id"] == cur["id"] and i + 1 < len(qs)), None)
             h.append(f"<a href='prof?cle={k}&action=fermee'><button class=sec>Fermer</button></a>"
                      f"<a href='prof?cle={k}&action=corrigee'><button>Corriger</button></a>"
                      + (f"<a href='prof?cle={k}&action=ouvrir&q={suiv}'><button>Question suivante ({suiv})</button></a>" if suiv else "")
-                     + f"<a href='prof?cle={k}&action=attente'><button class=sec>Pause</button></a>")
+                     + f"<a href='prof?cle={k}&action=attente'><button class=sec>Accueil (QR code)</button></a>")
             if ETAT["phase"] != "ouverte":
                 h.append("<table>")
                 for lib, n, ok in r[:12]:
