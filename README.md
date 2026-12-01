@@ -156,3 +156,51 @@ Rules of the measurement:
 
 Things to try: does a model with fewer parameters always run faster? What do grouped or depthwise convolutions
 change on the board? Does a pruned model (many zero weights) run faster? Look at the "where the time goes" table.
+
+## 12. Compression: distillation, pruning, quantization
+
+Three tools start from a trained network. A checkpoint `RUN_ID.pt` holds the architecture and the weights.
+Every tool sends its run to the results page (except `quantize.py`, which does not train) and writes an ONNX
+file for the benchmark.
+
+### Fine-tuning and knowledge distillation (`main.py`)
+
+```bash
+python3.11 main.py --init RUN_ID.pt --epochs 5 -lr 0.01      # start from a checkpoint (its architecture is used)
+python3.11 main.py --teacher RUN_ID.pt                       # a ResNet-8 that imitates a trained network
+python3.11 main.py --blocks 2 2 2 --widths 16 --teacher RUN_ID.pt --temperature 4 --alpha 0.9
+```
+With `--teacher`, the loss is `alpha * T^2 * KL(teacher_T || student_T) + (1 - alpha) * cross-entropy`: the
+student imitates the outputs of the teacher softened by the temperature `T`, and still learns the true labels.
+The teacher is frozen. `--seed` fixes the initial weights and the order of the images: compare a student with
+and without teacher on several seeds, the difference between two seeds is not negligible.
+
+### Pruning (`prune.py`)
+
+```bash
+python3.11 prune.py RUN_ID.pt --amount 0.8                             # unstructured, 5 epochs of fine-tuning
+python3.11 prune.py RUN_ID.pt --amount 0.5 --structured --epochs 10    # structured
+```
+* Unstructured: the fraction `--amount` of the weights of the convolutions and of the dense layer with the
+  smallest absolute value is set to zero, over the whole network. The tensors keep their shape: the number of
+  parameters does not change, the number of non-zero weights does (printed, and sent with the run).
+* `--structured`: in each residual block, the fraction `--amount` of the filters of the first convolution
+  (smallest L1 norms) is removed, with the matching inputs of the second convolution. The shortcuts are not
+  touched. The network is rebuilt with narrower layers: fewer parameters, fewer operations. Not available for
+  grouped convolutions.
+
+The accuracy is printed before pruning, after pruning and after the fine-tuning (`--epochs`, `--lr`, and the
+other training arguments of `main.py`; `--epochs 0` to skip it). The pruned checkpoint can be pruned again,
+exported, quantized. A later training with `main.py --init` would not keep the zeros of an unstructured pruning.
+
+### 8-bit quantization (`quantize.py`)
+
+```bash
+python3.11 -m pip install --user onnxruntime
+python3.11 quantize.py RUN_ID.onnx          # writes RUN_ID-int8.onnx
+python3.11 submit.py RUN_ID-int8.onnx
+```
+Post-training static quantization with onnxruntime: weights and activations become 8-bit integers (one scale
+per filter for the weights), the ranges of the activations are measured on 500 training images
+(`--calibration`). No training. The script prints the size and the test accuracy of both files. The quantized
+file keeps a float32 input in [0, 1]: the benchmark accepts it.

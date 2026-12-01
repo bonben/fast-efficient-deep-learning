@@ -1,0 +1,66 @@
+{
+ "date": "2026-12-01",
+ "checkpoint": "cours/jour2/scripts/out/base_r14w32/32111bcd.pt",
+ "epochs": 5,
+ "lr": 0.01,
+ "graine": 0,
+ "flottant": {
+  "bits": 32,
+  "taille_ko": 2786.5,
+  "precision": 91.86
+ },
+ "ptq": [
+  {
+   "bits": 8,
+   "taille_ko": 703.4,
+   "precision": 91.85
+  },
+  {
+   "bits": 6,
+   "taille_ko": 529.8,
+   "precision": 91.85
+  },
+  {
+   "bits": 4,
+   "taille_ko": 356.2,
+   "precision": 89.95
+  },
+  {
+   "bits": 3,
+   "taille_ko": 269.4,
+   "precision": 74.78
+  },
+  {
+   "bits": 2,
+   "taille_ko": 182.6,
+   "precision": 10.29
+  }
+ ],
+ "qat": [
+  {
+   "bits": 8,
+   "taille_ko": 703.4,
+   "precision": 91.69
+  },
+  {
+   "bits": 6,
+   "taille_ko": 529.8,
+   "precision": 91.69
+  },
+  {
+   "bits": 4,
+   "taille_ko": 356.2,
+   "precision": 91.5
+  },
+  {
+   "bits": 3,
+   "taille_ko": 269.4,
+   "precision": 91.35
+  },
+  {
+   "bits": 2,
+   "taille_ko": 182.6,
+   "precision": 85.19
+  }
+ ]
+}

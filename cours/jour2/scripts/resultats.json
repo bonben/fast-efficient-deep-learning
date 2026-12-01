@@ -1,0 +1,1172 @@
+{
+ "base_r14w32": {
+  "nom": "base_r14w32",
+  "commande": "python3.11 main.py --blocks 2 2 2 --widths 32 --seed 0",
+  "date": "2026-12-01",
+  "run": "32111bcd",
+  "params": 696618,
+  "mac": 105745866,
+  "config": {
+   "blocks": [
+    2,
+    2,
+    2
+   ],
+   "widths": [
+    32,
+    64,
+    128
+   ],
+   "groups": 1,
+   "separable": false,
+   "epochs": 30,
+   "batch_size": 128,
+   "learning_rate": 0.1,
+   "momentum": 0.9,
+   "weight_decay": 0.0005,
+   "mixup": false,
+   "seed": 0
+  },
+  "precision": 91.86,
+  "checkpoint": "cours/jour2/scripts/out/base_r14w32/32111bcd.pt",
+  "onnx": "cours/jour2/scripts/out/base_r14w32/32111bcd.onnx",
+  "secondes": 152.8,
+  "pi": {
+   "nom": "base_r14w32",
+   "fichier": "cours/jour2/scripts/out/base_r14w32/32111bcd.onnx",
+   "depot": "10",
+   "date": "2026-12-01",
+   "accuracy": 0.9185,
+   "accuracy_seconds": 26.515519179403782,
+   "batch": null,
+   "latency_ms": 8.023487403988838,
+   "latency_p90_ms": 8.038960210978985,
+   "latency_runs": 200,
+   "memory_mb": 7.0,
+   "nodes": 37,
+   "nonzero_params": 695498,
+   "ok": true,
+   "ops": {
+    "Add": 6,
+    "Conv": 15,
+    "Flatten": 1,
+    "Gemm": 1,
+    "GlobalAveragePool": 1,
+    "Relu": 13
+   },
+   "params": 695498,
+   "peak_rss_mb": 175.5625,
+   "size_bytes": 2788939,
+   "temp_after": 59.8,
+   "temp_before": 45.5,
+   "throttled": "0x0",
+   "throughput_ips": 377.1376276790993,
+   "time_per_op": {
+    "Conv": 0.0132,
+    "Flatten": 0.0008,
+    "FusedConv": 0.9828,
+    "Gemm": 0.0017,
+    "GlobalAveragePool": 0.0015
+   }
+  }
+ },
+ "elagage_50": {
+  "nom": "elagage_50",
+  "commande": "python3.11 prune.py /home/m20leona/Projects/fast_efficient_deep_learning/cours/jour2/scripts/out/base_r14w32/32111bcd.pt --amount 0.5 --epochs 5 --lr 0.01 --seed 0",
+  "date": "2026-12-01",
+  "run": "d7a46928",
+  "params": 696618,
+  "mac": 105745866,
+  "config": {
+   "blocks": [
+    2,
+    2,
+    2
+   ],
+   "widths": [
+    32,
+    64,
+    128
+   ],
+   "groups": 1,
+   "separable": false,
+   "epochs": 5,
+   "batch_size": 128,
+   "learning_rate": 0.01,
+   "momentum": 0.9,
+   "weight_decay": 0.0005,
+   "mixup": false,
+   "seed": 0,
+   "init": "32111bcd.pt",
+   "amount": 0.5,
+   "pruning": "unstructured",
+   "prunable_weights": 694368,
+   "nonzero_weights": 347184,
+   "accuracy_after_pruning": 0.9091
+  },
+  "precision": 91.79,
+  "checkpoint": "cours/jour2/scripts/out/elagage_50/d7a46928.pt",
+  "onnx": "cours/jour2/scripts/out/elagage_50/d7a46928.onnx",
+  "secondes": 53.3
+ },
+ "elagage_70": {
+  "nom": "elagage_70",
+  "commande": "python3.11 prune.py /home/m20leona/Projects/fast_efficient_deep_learning/cours/jour2/scripts/out/base_r14w32/32111bcd.pt --amount 0.7 --epochs 5 --lr 0.01 --seed 0",
+  "date": "2026-12-01",
+  "run": "90bea410",
+  "params": 696618,
+  "mac": 105745866,
+  "config": {
+   "blocks": [
+    2,
+    2,
+    2
+   ],
+   "widths": [
+    32,
+    64,
+    128
+   ],
+   "groups": 1,
+   "separable": false,
+   "epochs": 5,
+   "batch_size": 128,
+   "learning_rate": 0.01,
+   "momentum": 0.9,
+   "weight_decay": 0.0005,
+   "mixup": false,
+   "seed": 0,
+   "init": "32111bcd.pt",
+   "amount": 0.7,
+   "pruning": "unstructured",
+   "prunable_weights": 694368,
+   "nonzero_weights": 208310,
+   "accuracy_after_pruning": 0.79
+  },
+  "precision": 91.63,
+  "checkpoint": "cours/jour2/scripts/out/elagage_70/90bea410.pt",
+  "onnx": "cours/jour2/scripts/out/elagage_70/90bea410.onnx",
+  "secondes": 53.3
+ },
+ "elagage_80": {
+  "nom": "elagage_80",
+  "commande": "python3.11 prune.py /home/m20leona/Projects/fast_efficient_deep_learning/cours/jour2/scripts/out/base_r14w32/32111bcd.pt --amount 0.8 --epochs 5 --lr 0.01 --seed 0",
+  "date": "2026-12-01",
+  "run": "6ed2a2b5",
+  "params": 696618,
+  "mac": 105745866,
+  "config": {
+   "blocks": [
+    2,
+    2,
+    2
+   ],
+   "widths": [
+    32,
+    64,
+    128
+   ],
+   "groups": 1,
+   "separable": false,
+   "epochs": 5,
+   "batch_size": 128,
+   "learning_rate": 0.01,
+   "momentum": 0.9,
+   "weight_decay": 0.0005,
+   "mixup": false,
+   "seed": 0,
+   "init": "32111bcd.pt",
+   "amount": 0.8,
+   "pruning": "unstructured",
+   "prunable_weights": 694368,
+   "nonzero_weights": 138874,
+   "accuracy_after_pruning": 0.4801
+  },
+  "precision": 91.24,
+  "checkpoint": "cours/jour2/scripts/out/elagage_80/6ed2a2b5.pt",
+  "onnx": "cours/jour2/scripts/out/elagage_80/6ed2a2b5.onnx",
+  "secondes": 53.4
+ },
+ "elagage_90": {
+  "nom": "elagage_90",
+  "commande": "python3.11 prune.py /home/m20leona/Projects/fast_efficient_deep_learning/cours/jour2/scripts/out/base_r14w32/32111bcd.pt --amount 0.9 --epochs 5 --lr 0.01 --seed 0",
+  "date": "2026-12-01",
+  "run": "dc8d132d",
+  "params": 696618,
+  "mac": 105745866,
+  "config": {
+   "blocks": [
+    2,
+    2,
+    2
+   ],
+   "widths": [
+    32,
+    64,
+    128
+   ],
+   "groups": 1,
+   "separable": false,
+   "epochs": 5,
+   "batch_size": 128,
+   "learning_rate": 0.01,
+   "momentum": 0.9,
+   "weight_decay": 0.0005,
+   "mixup": false,
+   "seed": 0,
+   "init": "32111bcd.pt",
+   "amount": 0.9,
+   "pruning": "unstructured",
+   "prunable_weights": 694368,
+   "nonzero_weights": 69437,
+   "accuracy_after_pruning": 0.1838
+  },
+  "precision": 89.81,
+  "checkpoint": "cours/jour2/scripts/out/elagage_90/dc8d132d.pt",
+  "onnx": "cours/jour2/scripts/out/elagage_90/dc8d132d.onnx",
+  "secondes": 42.7,
+  "pi": {
+   "nom": "elagage_90",
+   "fichier": "cours/jour2/scripts/out/elagage_90/dc8d132d.onnx",
+   "depot": "18",
+   "date": "2026-12-01",
+   "accuracy": 0.8982,
+   "accuracy_seconds": 26.255949007347226,
+   "batch": null,
+   "latency_ms": 8.041969500482082,
+   "latency_p90_ms": 8.051778189837933,
+   "latency_runs": 200,
+   "memory_mb": 7.0,
+   "nodes": 37,
+   "nonzero_params": 70567,
+   "ok": true,
+   "ops": {
+    "Add": 6,
+    "Conv": 15,
+    "Flatten": 1,
+    "Gemm": 1,
+    "GlobalAveragePool": 1,
+    "Relu": 13
+   },
+   "params": 695498,
+   "peak_rss_mb": 175.5625,
+   "size_bytes": 2788939,
+   "temp_after": 64.8,
+   "temp_before": 58.2,
+   "throttled": "0x0",
+   "throughput_ips": 380.8660657134005,
+   "time_per_op": {
+    "Conv": 0.013,
+    "Flatten": 0.0008,
+    "FusedConv": 0.9829,
+    "Gemm": 0.0017,
+    "GlobalAveragePool": 0.0015
+   }
+  }
+ },
+ "elagage_95": {
+  "nom": "elagage_95",
+  "commande": "python3.11 prune.py /home/m20leona/Projects/fast_efficient_deep_learning/cours/jour2/scripts/out/base_r14w32/32111bcd.pt --amount 0.95 --epochs 5 --lr 0.01 --seed 0",
+  "date": "2026-12-01",
+  "run": "331fe26f",
+  "params": 696618,
+  "mac": 105745866,
+  "config": {
+   "blocks": [
+    2,
+    2,
+    2
+   ],
+   "widths": [
+    32,
+    64,
+    128
+   ],
+   "groups": 1,
+   "separable": false,
+   "epochs": 5,
+   "batch_size": 128,
+   "learning_rate": 0.01,
+   "momentum": 0.9,
+   "weight_decay": 0.0005,
+   "mixup": false,
+   "seed": 0,
+   "init": "32111bcd.pt",
+   "amount": 0.95,
+   "pruning": "unstructured",
+   "prunable_weights": 694368,
+   "nonzero_weights": 34718,
+   "accuracy_after_pruning": 0.1033
+  },
+  "precision": 86.22,
+  "checkpoint": "cours/jour2/scripts/out/elagage_95/331fe26f.pt",
+  "onnx": "cours/jour2/scripts/out/elagage_95/331fe26f.onnx",
+  "secondes": 42.6
+ },
+ "int8_base": {
+  "nom": "int8_base",
+  "commande": "python3.11 quantize.py base.onnx --calibration 500",
+  "date": "2026-12-01",
+  "sortie": [
+   "file                                    size   test accuracy",
+   "base.onnx                          2788.9 kB         91.85 %",
+   "base-int8.onnx                      746.4 kB         91.83 %",
+   "Measure it on the Raspberry Pi with:",
+   "  python3.11 submit.py /home/m20leona/Projects/fast_efficient_deep_learning/cours/jour2/scripts/out/int8_base/base-int8.onnx"
+  ],
+  "onnx_float": "cours/jour2/scripts/out/int8_base/base.onnx",
+  "onnx_int8": "cours/jour2/scripts/out/int8_base/base-int8.onnx",
+  "pi": {
+   "nom": "int8_base",
+   "fichier": "cours/jour2/scripts/out/int8_base/base-int8.onnx",
+   "depot": "14",
+   "date": "2026-12-01",
+   "accuracy": 0.9182,
+   "accuracy_seconds": 6.949258235283196,
+   "batch": null,
+   "latency_ms": 2.3376266472041607,
+   "latency_p90_ms": 2.343076281249523,
+   "latency_runs": 200,
+   "memory_mb": 6.0,
+   "nodes": 106,
+   "nonzero_params": 688728,
+   "ok": true,
+   "ops": {
+    "Add": 6,
+    "Conv": 15,
+    "DequantizeLinear": 57,
+    "Flatten": 1,
+    "Gemm": 1,
+    "GlobalAveragePool": 1,
+    "QuantizeLinear": 25
+   },
+   "params": 700068,
+   "peak_rss_mb": 144.125,
+   "size_bytes": 746422,
+   "temp_after": 65.3,
+   "temp_before": 58.2,
+   "throttled": "0x0",
+   "throughput_ips": 1439.002503781971,
+   "time_per_op": {
+    "DequantizeLinear": 0.003,
+    "Flatten": 0.0022,
+    "QGemm": 0.0051,
+    "QLinearAdd": 0.0579,
+    "QLinearConv": 0.9175,
+    "QLinearGlobalAveragePool": 0.0038,
+    "QuantizeLinear": 0.0052,
+    "Transpose": 0.0054
+   }
+  }
+ },
+ "r14w16_kd_g0": {
+  "nom": "r14w16_kd_g0",
+  "commande": "python3.11 main.py --blocks 2 2 2 --widths 16 --seed 0 --teacher /home/m20leona/Projects/fast_efficient_deep_learning/cours/jour2/scripts/out/teacher_r14w64/91d4ea0b.pt --temperature 4 --alpha 0.9",
+  "date": "2026-12-01",
+  "run": "87110fa2",
+  "params": 175258,
+  "mac": 26658538,
+  "config": {
+   "blocks": [
+    2,
+    2,
+    2
+   ],
+   "widths": [
+    16,
+    32,
+    64
+   ],
+   "groups": 1,
+   "separable": false,
+   "epochs": 30,
+   "batch_size": 128,
+   "learning_rate": 0.1,
+   "momentum": 0.9,
+   "weight_decay": 0.0005,
+   "mixup": false,
+   "seed": 0,
+   "teacher": "91d4ea0b.pt",
+   "temperature": 4.0,
+   "alpha": 0.9
+  },
+  "precision": 90.53,
+  "checkpoint": "cours/jour2/scripts/out/r14w16_kd_g0/87110fa2.pt",
+  "onnx": "cours/jour2/scripts/out/r14w16_kd_g0/87110fa2.onnx",
+  "secondes": 155.1
+ },
+ "r14w16_kd_g1": {
+  "nom": "r14w16_kd_g1",
+  "commande": "python3.11 main.py --blocks 2 2 2 --widths 16 --seed 1 --teacher /home/m20leona/Projects/fast_efficient_deep_learning/cours/jour2/scripts/out/teacher_r14w64/91d4ea0b.pt --temperature 4 --alpha 0.9",
+  "date": "2026-12-01",
+  "run": "e925f5f1",
+  "params": 175258,
+  "mac": 26658538,
+  "config": {
+   "blocks": [
+    2,
+    2,
+    2
+   ],
+   "widths": [
+    16,
+    32,
+    64
+   ],
+   "groups": 1,
+   "separable": false,
+   "epochs": 30,
+   "batch_size": 128,
+   "learning_rate": 0.1,
+   "momentum": 0.9,
+   "weight_decay": 0.0005,
+   "mixup": false,
+   "seed": 1,
+   "teacher": "91d4ea0b.pt",
+   "temperature": 4.0,
+   "alpha": 0.9
+  },
+  "precision": 90.47,
+  "checkpoint": "cours/jour2/scripts/out/r14w16_kd_g1/e925f5f1.pt",
+  "onnx": "cours/jour2/scripts/out/r14w16_kd_g1/e925f5f1.onnx",
+  "secondes": 161.1
+ },
+ "r14w16_kd_g2": {
+  "nom": "r14w16_kd_g2",
+  "commande": "python3.11 main.py --blocks 2 2 2 --widths 16 --seed 2 --teacher /home/m20leona/Projects/fast_efficient_deep_learning/cours/jour2/scripts/out/teacher_r14w64/91d4ea0b.pt --temperature 4 --alpha 0.9",
+  "date": "2026-12-01",
+  "run": "ed038f29",
+  "params": 175258,
+  "mac": 26658538,
+  "config": {
+   "blocks": [
+    2,
+    2,
+    2
+   ],
+   "widths": [
+    16,
+    32,
+    64
+   ],
+   "groups": 1,
+   "separable": false,
+   "epochs": 30,
+   "batch_size": 128,
+   "learning_rate": 0.1,
+   "momentum": 0.9,
+   "weight_decay": 0.0005,
+   "mixup": false,
+   "seed": 2,
+   "teacher": "91d4ea0b.pt",
+   "temperature": 4.0,
+   "alpha": 0.9
+  },
+  "precision": 90.41,
+  "checkpoint": "cours/jour2/scripts/out/r14w16_kd_g2/ed038f29.pt",
+  "onnx": "cours/jour2/scripts/out/r14w16_kd_g2/ed038f29.onnx",
+  "secondes": 139.0
+ },
+ "r14w16_seul_g0": {
+  "nom": "r14w16_seul_g0",
+  "commande": "python3.11 main.py --blocks 2 2 2 --widths 16 --seed 0",
+  "date": "2026-12-01",
+  "run": "5cc57438",
+  "params": 175258,
+  "mac": 26658538,
+  "config": {
+   "blocks": [
+    2,
+    2,
+    2
+   ],
+   "widths": [
+    16,
+    32,
+    64
+   ],
+   "groups": 1,
+   "separable": false,
+   "epochs": 30,
+   "batch_size": 128,
+   "learning_rate": 0.1,
+   "momentum": 0.9,
+   "weight_decay": 0.0005,
+   "mixup": false,
+   "seed": 0
+  },
+  "precision": 89.08,
+  "checkpoint": "cours/jour2/scripts/out/r14w16_seul_g0/5cc57438.pt",
+  "onnx": "cours/jour2/scripts/out/r14w16_seul_g0/5cc57438.onnx",
+  "secondes": 124.0,
+  "pi": {
+   "nom": "r14w16_seul_g0",
+   "fichier": "cours/jour2/scripts/out/r14w16_seul_g0/5cc57438.onnx",
+   "depot": "12",
+   "date": "2026-12-01",
+   "accuracy": 0.8908,
+   "accuracy_seconds": 8.430141309276223,
+   "batch": null,
+   "latency_ms": 2.454709727317095,
+   "latency_p90_ms": 2.4627314880490303,
+   "latency_runs": 200,
+   "memory_mb": 3.0,
+   "nodes": 37,
+   "nonzero_params": 174698,
+   "ok": true,
+   "ops": {
+    "Add": 6,
+    "Conv": 15,
+    "Flatten": 1,
+    "Gemm": 1,
+    "GlobalAveragePool": 1,
+    "Relu": 13
+   },
+   "params": 174698,
+   "peak_rss_mb": 143.25,
+   "size_bytes": 705704,
+   "temp_after": 67.0,
+   "temp_before": 61.5,
+   "throttled": "0x0",
+   "throughput_ips": 1186.2197361978217,
+   "time_per_op": {
+    "Conv": 0.0169,
+    "Flatten": 0.0021,
+    "FusedConv": 0.9748,
+    "Gemm": 0.0032,
+    "GlobalAveragePool": 0.003
+   }
+  }
+ },
+ "r14w16_seul_g1": {
+  "nom": "r14w16_seul_g1",
+  "commande": "python3.11 main.py --blocks 2 2 2 --widths 16 --seed 1",
+  "date": "2026-12-01",
+  "run": "885249f1",
+  "params": 175258,
+  "mac": 26658538,
+  "config": {
+   "blocks": [
+    2,
+    2,
+    2
+   ],
+   "widths": [
+    16,
+    32,
+    64
+   ],
+   "groups": 1,
+   "separable": false,
+   "epochs": 30,
+   "batch_size": 128,
+   "learning_rate": 0.1,
+   "momentum": 0.9,
+   "weight_decay": 0.0005,
+   "mixup": false,
+   "seed": 1
+  },
+  "precision": 89.18,
+  "checkpoint": "cours/jour2/scripts/out/r14w16_seul_g1/885249f1.pt",
+  "onnx": "cours/jour2/scripts/out/r14w16_seul_g1/885249f1.onnx",
+  "secondes": 128.4
+ },
+ "r14w16_seul_g2": {
+  "nom": "r14w16_seul_g2",
+  "commande": "python3.11 main.py --blocks 2 2 2 --widths 16 --seed 2",
+  "date": "2026-12-01",
+  "run": "bcf1981c",
+  "params": 175258,
+  "mac": 26658538,
+  "config": {
+   "blocks": [
+    2,
+    2,
+    2
+   ],
+   "widths": [
+    16,
+    32,
+    64
+   ],
+   "groups": 1,
+   "separable": false,
+   "epochs": 30,
+   "batch_size": 128,
+   "learning_rate": 0.1,
+   "momentum": 0.9,
+   "weight_decay": 0.0005,
+   "mixup": false,
+   "seed": 2
+  },
+  "precision": 90.11,
+  "checkpoint": "cours/jour2/scripts/out/r14w16_seul_g2/bcf1981c.pt",
+  "onnx": "cours/jour2/scripts/out/r14w16_seul_g2/bcf1981c.onnx",
+  "secondes": 128.7
+ },
+ "r8w16_kd_g0": {
+  "nom": "r8w16_kd_g0",
+  "commande": "python3.11 main.py --seed 0 --teacher /home/m20leona/Projects/fast_efficient_deep_learning/cours/jour2/scripts/out/teacher_r14w64/91d4ea0b.pt --temperature 4 --alpha 0.9",
+  "date": "2026-12-01",
+  "run": "8751fbf8",
+  "params": 78042,
+  "mac": 12502314,
+  "config": {
+   "blocks": [
+    1,
+    1,
+    1
+   ],
+   "widths": [
+    16,
+    32,
+    64
+   ],
+   "groups": 1,
+   "separable": false,
+   "epochs": 30,
+   "batch_size": 128,
+   "learning_rate": 0.1,
+   "momentum": 0.9,
+   "weight_decay": 0.0005,
+   "mixup": false,
+   "seed": 0,
+   "teacher": "91d4ea0b.pt",
+   "temperature": 4.0,
+   "alpha": 0.9
+  },
+  "precision": 87.17,
+  "checkpoint": "cours/jour2/scripts/out/r8w16_kd_g0/8751fbf8.pt",
+  "onnx": "cours/jour2/scripts/out/r8w16_kd_g0/8751fbf8.onnx",
+  "secondes": 205.6
+ },
+ "r8w16_kd_g1": {
+  "nom": "r8w16_kd_g1",
+  "commande": "python3.11 main.py --seed 1 --teacher /home/m20leona/Projects/fast_efficient_deep_learning/cours/jour2/scripts/out/teacher_r14w64/91d4ea0b.pt --temperature 4 --alpha 0.9",
+  "date": "2026-12-01",
+  "run": "df18097d",
+  "params": 78042,
+  "mac": 12502314,
+  "config": {
+   "blocks": [
+    1,
+    1,
+    1
+   ],
+   "widths": [
+    16,
+    32,
+    64
+   ],
+   "groups": 1,
+   "separable": false,
+   "epochs": 30,
+   "batch_size": 128,
+   "learning_rate": 0.1,
+   "momentum": 0.9,
+   "weight_decay": 0.0005,
+   "mixup": false,
+   "seed": 1,
+   "teacher": "91d4ea0b.pt",
+   "temperature": 4.0,
+   "alpha": 0.9
+  },
+  "precision": 87.39,
+  "checkpoint": "cours/jour2/scripts/out/r8w16_kd_g1/df18097d.pt",
+  "onnx": "cours/jour2/scripts/out/r8w16_kd_g1/df18097d.onnx",
+  "secondes": 138.1
+ },
+ "r8w16_kd_g2": {
+  "nom": "r8w16_kd_g2",
+  "commande": "python3.11 main.py --seed 2 --teacher /home/m20leona/Projects/fast_efficient_deep_learning/cours/jour2/scripts/out/teacher_r14w64/91d4ea0b.pt --temperature 4 --alpha 0.9",
+  "date": "2026-12-01",
+  "run": "6fad453c",
+  "params": 78042,
+  "mac": 12502314,
+  "config": {
+   "blocks": [
+    1,
+    1,
+    1
+   ],
+   "widths": [
+    16,
+    32,
+    64
+   ],
+   "groups": 1,
+   "separable": false,
+   "epochs": 30,
+   "batch_size": 128,
+   "learning_rate": 0.1,
+   "momentum": 0.9,
+   "weight_decay": 0.0005,
+   "mixup": false,
+   "seed": 2,
+   "teacher": "91d4ea0b.pt",
+   "temperature": 4.0,
+   "alpha": 0.9
+  },
+  "precision": 87.17,
+  "checkpoint": "cours/jour2/scripts/out/r8w16_kd_g2/6fad453c.pt",
+  "onnx": "cours/jour2/scripts/out/r8w16_kd_g2/6fad453c.onnx",
+  "secondes": 121.9
+ },
+ "r8w16_seul_g0": {
+  "nom": "r8w16_seul_g0",
+  "commande": "python3.11 main.py --seed 0",
+  "date": "2026-12-01",
+  "run": "22ec8102",
+  "params": 78042,
+  "mac": 12502314,
+  "config": {
+   "blocks": [
+    1,
+    1,
+    1
+   ],
+   "widths": [
+    16,
+    32,
+    64
+   ],
+   "groups": 1,
+   "separable": false,
+   "epochs": 30,
+   "batch_size": 128,
+   "learning_rate": 0.1,
+   "momentum": 0.9,
+   "weight_decay": 0.0005,
+   "mixup": false,
+   "seed": 0
+  },
+  "precision": 85.38,
+  "checkpoint": "cours/jour2/scripts/out/r8w16_seul_g0/22ec8102.pt",
+  "onnx": "cours/jour2/scripts/out/r8w16_seul_g0/22ec8102.onnx",
+  "secondes": 160.8,
+  "pi": {
+   "nom": "r8w16_seul_g0",
+   "fichier": "cours/jour2/scripts/out/r8w16_seul_g0/22ec8102.onnx",
+   "depot": "13",
+   "date": "2026-12-01",
+   "accuracy": 0.8539,
+   "accuracy_seconds": 4.546723110601306,
+   "batch": null,
+   "latency_ms": 1.1907112784683704,
+   "latency_p90_ms": 1.1972691863775253,
+   "latency_runs": 200,
+   "memory_mb": 2.5,
+   "nodes": 22,
+   "nonzero_params": 77706,
+   "ok": true,
+   "ops": {
+    "Add": 3,
+    "Conv": 9,
+    "Flatten": 1,
+    "Gemm": 1,
+    "GlobalAveragePool": 1,
+    "Relu": 7
+   },
+   "params": 77706,
+   "peak_rss_mb": 140.765625,
+   "size_bytes": 314962,
+   "temp_after": 65.9,
+   "temp_before": 59.8,
+   "throttled": "0x0",
+   "throughput_ips": 2199.386185774901,
+   "time_per_op": {
+    "Conv": 0.0339,
+    "Flatten": 0.0041,
+    "FusedConv": 0.95,
+    "Gemm": 0.0061,
+    "GlobalAveragePool": 0.0059
+   }
+  }
+ },
+ "r8w16_seul_g1": {
+  "nom": "r8w16_seul_g1",
+  "commande": "python3.11 main.py --seed 1",
+  "date": "2026-12-01",
+  "run": "33c273aa",
+  "params": 78042,
+  "mac": 12502314,
+  "config": {
+   "blocks": [
+    1,
+    1,
+    1
+   ],
+   "widths": [
+    16,
+    32,
+    64
+   ],
+   "groups": 1,
+   "separable": false,
+   "epochs": 30,
+   "batch_size": 128,
+   "learning_rate": 0.1,
+   "momentum": 0.9,
+   "weight_decay": 0.0005,
+   "mixup": false,
+   "seed": 1
+  },
+  "precision": 84.86,
+  "checkpoint": "cours/jour2/scripts/out/r8w16_seul_g1/33c273aa.pt",
+  "onnx": "cours/jour2/scripts/out/r8w16_seul_g1/33c273aa.onnx",
+  "secondes": 160.4
+ },
+ "r8w16_seul_g2": {
+  "nom": "r8w16_seul_g2",
+  "commande": "python3.11 main.py --seed 2",
+  "date": "2026-12-01",
+  "run": "1ef7652d",
+  "params": 78042,
+  "mac": 12502314,
+  "config": {
+   "blocks": [
+    1,
+    1,
+    1
+   ],
+   "widths": [
+    16,
+    32,
+    64
+   ],
+   "groups": 1,
+   "separable": false,
+   "epochs": 30,
+   "batch_size": 128,
+   "learning_rate": 0.1,
+   "momentum": 0.9,
+   "weight_decay": 0.0005,
+   "mixup": false,
+   "seed": 2
+  },
+  "precision": 85.05,
+  "checkpoint": "cours/jour2/scripts/out/r8w16_seul_g2/1ef7652d.pt",
+  "onnx": "cours/jour2/scripts/out/r8w16_seul_g2/1ef7652d.onnx",
+  "secondes": 119.3
+ },
+ "structure_25": {
+  "nom": "structure_25",
+  "commande": "python3.11 prune.py /home/m20leona/Projects/fast_efficient_deep_learning/cours/jour2/scripts/out/base_r14w32/32111bcd.pt --structured --amount 0.25 --epochs 10 --lr 0.01 --seed 0",
+  "date": "2026-12-01",
+  "run": "de0f58ce",
+  "params": 525898,
+  "mac": 79793386,
+  "config": {
+   "blocks": [
+    2,
+    2,
+    2
+   ],
+   "widths": [
+    32,
+    64,
+    128
+   ],
+   "groups": 1,
+   "separable": false,
+   "inner": [
+    24,
+    24,
+    48,
+    48,
+    96,
+    96
+   ],
+   "epochs": 10,
+   "batch_size": 128,
+   "learning_rate": 0.01,
+   "momentum": 0.9,
+   "weight_decay": 0.0005,
+   "mixup": false,
+   "seed": 0,
+   "init": "32111bcd.pt",
+   "amount": 0.25,
+   "pruning": "structured",
+   "accuracy_after_pruning": 0.7832
+  },
+  "precision": 92.01,
+  "checkpoint": "cours/jour2/scripts/out/structure_25/de0f58ce.pt",
+  "onnx": "cours/jour2/scripts/out/structure_25/de0f58ce.onnx",
+  "secondes": 90.6,
+  "pi": {
+   "nom": "structure_25",
+   "fichier": "cours/jour2/scripts/out/structure_25/de0f58ce.onnx",
+   "depot": "15",
+   "date": "2026-12-01",
+   "accuracy": 0.9201,
+   "accuracy_seconds": 21.57220160868019,
+   "batch": null,
+   "latency_ms": 6.261578295379877,
+   "latency_p90_ms": 6.275566387921572,
+   "latency_runs": 200,
+   "memory_mb": 6.0,
+   "nodes": 37,
+   "nonzero_params": 524890,
+   "ok": true,
+   "ops": {
+    "Add": 6,
+    "Conv": 15,
+    "Flatten": 1,
+    "Gemm": 1,
+    "GlobalAveragePool": 1,
+    "Relu": 13
+   },
+   "params": 524890,
+   "peak_rss_mb": 171.59375,
+   "size_bytes": 2106497,
+   "temp_after": 68.1,
+   "temp_before": 58.2,
+   "throttled": "0x0",
+   "throughput_ips": 463.5595467444647,
+   "time_per_op": {
+    "Conv": 0.0162,
+    "Flatten": 0.0011,
+    "FusedConv": 0.9788,
+    "Gemm": 0.0021,
+    "GlobalAveragePool": 0.0018
+   }
+  }
+ },
+ "structure_50": {
+  "nom": "structure_50",
+  "commande": "python3.11 prune.py /home/m20leona/Projects/fast_efficient_deep_learning/cours/jour2/scripts/out/base_r14w32/32111bcd.pt --structured --amount 0.5 --epochs 10 --lr 0.01 --seed 0",
+  "date": "2026-12-01",
+  "run": "a7933152",
+  "params": 355178,
+  "mac": 53840906,
+  "config": {
+   "blocks": [
+    2,
+    2,
+    2
+   ],
+   "widths": [
+    32,
+    64,
+    128
+   ],
+   "groups": 1,
+   "separable": false,
+   "inner": [
+    16,
+    16,
+    32,
+    32,
+    64,
+    64
+   ],
+   "epochs": 10,
+   "batch_size": 128,
+   "learning_rate": 0.01,
+   "momentum": 0.9,
+   "weight_decay": 0.0005,
+   "mixup": false,
+   "seed": 0,
+   "init": "32111bcd.pt",
+   "amount": 0.5,
+   "pruning": "structured",
+   "accuracy_after_pruning": 0.319
+  },
+  "precision": 90.98,
+  "checkpoint": "cours/jour2/scripts/out/structure_50/a7933152.pt",
+  "onnx": "cours/jour2/scripts/out/structure_50/a7933152.onnx",
+  "secondes": 79.0,
+  "pi": {
+   "nom": "structure_50",
+   "fichier": "cours/jour2/scripts/out/structure_50/a7933152.onnx",
+   "depot": "16",
+   "date": "2026-12-01",
+   "accuracy": 0.9097,
+   "accuracy_seconds": 15.45745065342635,
+   "batch": null,
+   "latency_ms": 4.449270199984312,
+   "latency_p90_ms": 4.456583224236965,
+   "latency_runs": 200,
+   "memory_mb": 4.5,
+   "nodes": 37,
+   "nonzero_params": 354282,
+   "ok": true,
+   "ops": {
+    "Add": 6,
+    "Conv": 15,
+    "Flatten": 1,
+    "Gemm": 1,
+    "GlobalAveragePool": 1,
+    "Relu": 13
+   },
+   "params": 354282,
+   "peak_rss_mb": 169.3125,
+   "size_bytes": 1424064,
+   "temp_after": 67.0,
+   "temp_before": 60.9,
+   "throttled": "0x0",
+   "throughput_ips": 646.9372100362078,
+   "time_per_op": {
+    "Conv": 0.022,
+    "Flatten": 0.0013,
+    "FusedConv": 0.9725,
+    "Gemm": 0.0021,
+    "GlobalAveragePool": 0.0022
+   }
+  }
+ },
+ "structure_75": {
+  "nom": "structure_75",
+  "commande": "python3.11 prune.py /home/m20leona/Projects/fast_efficient_deep_learning/cours/jour2/scripts/out/base_r14w32/32111bcd.pt --structured --amount 0.75 --epochs 10 --lr 0.01 --seed 0",
+  "date": "2026-12-01",
+  "run": "66d6fc3a",
+  "params": 184458,
+  "mac": 27888426,
+  "config": {
+   "blocks": [
+    2,
+    2,
+    2
+   ],
+   "widths": [
+    32,
+    64,
+    128
+   ],
+   "groups": 1,
+   "separable": false,
+   "inner": [
+    8,
+    8,
+    16,
+    16,
+    32,
+    32
+   ],
+   "epochs": 10,
+   "batch_size": 128,
+   "learning_rate": 0.01,
+   "momentum": 0.9,
+   "weight_decay": 0.0005,
+   "mixup": false,
+   "seed": 0,
+   "init": "32111bcd.pt",
+   "amount": 0.75,
+   "pruning": "structured",
+   "accuracy_after_pruning": 0.1006
+  },
+  "precision": 89.62,
+  "checkpoint": "cours/jour2/scripts/out/structure_75/66d6fc3a.pt",
+  "onnx": "cours/jour2/scripts/out/structure_75/66d6fc3a.onnx",
+  "secondes": 78.8,
+  "pi": {
+   "nom": "structure_75",
+   "fichier": "cours/jour2/scripts/out/structure_75/66d6fc3a.onnx",
+   "depot": "17",
+   "date": "2026-12-01",
+   "accuracy": 0.8963,
+   "accuracy_seconds": 10.835403666831553,
+   "batch": null,
+   "latency_ms": 2.715563867241144,
+   "latency_p90_ms": 2.7213421650230885,
+   "latency_runs": 200,
+   "memory_mb": 3.5,
+   "nodes": 37,
+   "nonzero_params": 183674,
+   "ok": true,
+   "ops": {
+    "Add": 6,
+    "Conv": 15,
+    "Flatten": 1,
+    "Gemm": 1,
+    "GlobalAveragePool": 1,
+    "Relu": 13
+   },
+   "params": 183674,
+   "peak_rss_mb": 163.84375,
+   "size_bytes": 741620,
+   "temp_after": 65.9,
+   "temp_before": 59.8,
+   "throttled": "0x0",
+   "throughput_ips": 922.9005496685996,
+   "time_per_op": {
+    "Conv": 0.0346,
+    "Flatten": 0.0019,
+    "FusedConv": 0.9576,
+    "Gemm": 0.0028,
+    "GlobalAveragePool": 0.0032
+   }
+  }
+ },
+ "teacher_r14w64": {
+  "nom": "teacher_r14w64",
+  "commande": "python3.11 main.py --blocks 2 2 2 --widths 64 --seed 0",
+  "date": "2026-12-01",
+  "run": "91d4ea0b",
+  "params": 2777674,
+  "mac": 421206922,
+  "config": {
+   "blocks": [
+    2,
+    2,
+    2
+   ],
+   "widths": [
+    64,
+    128,
+    256
+   ],
+   "groups": 1,
+   "separable": false,
+   "epochs": 30,
+   "batch_size": 128,
+   "learning_rate": 0.1,
+   "momentum": 0.9,
+   "weight_decay": 0.0005,
+   "mixup": false,
+   "seed": 0
+  },
+  "precision": 93.26,
+  "checkpoint": "cours/jour2/scripts/out/teacher_r14w64/91d4ea0b.pt",
+  "onnx": "cours/jour2/scripts/out/teacher_r14w64/91d4ea0b.onnx",
+  "secondes": 176.7,
+  "pi": {
+   "nom": "teacher_r14w64",
+   "fichier": "cours/jour2/scripts/out/teacher_r14w64/91d4ea0b.onnx",
+   "depot": "11",
+   "date": "2026-12-01",
+   "accuracy": 0.9326,
+   "accuracy_seconds": 84.6969817969948,
+   "batch": null,
+   "latency_ms": 28.29940663650632,
+   "latency_p90_ms": 28.33319315686822,
+   "latency_runs": 200,
+   "memory_mb": 20.5,
+   "nodes": 37,
+   "nonzero_params": 2775434,
+   "ok": true,
+   "ops": {
+    "Add": 6,
+    "Conv": 15,
+    "Flatten": 1,
+    "Gemm": 1,
+    "GlobalAveragePool": 1,
+    "Relu": 13
+   },
+   "params": 2775434,
+   "peak_rss_mb": 250.484375,
+   "size_bytes": 11108706,
+   "temp_after": 69.7,
+   "temp_before": 52.1,
+   "throttled": "0x0",
+   "throughput_ips": 118.06796166560468,
+   "time_per_op": {
+    "Conv": 0.0115,
+    "Flatten": 0.0003,
+    "FusedConv": 0.9869,
+    "Gemm": 0.0006,
+    "GlobalAveragePool": 0.0007
+   }
+  }
+ }
+}
