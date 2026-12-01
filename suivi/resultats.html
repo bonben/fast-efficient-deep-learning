@@ -204,7 +204,8 @@ function nearest(px, py) {
   visibles().forEach(r => { const x = X(r[axe]), y = Y(r.acc); if (!inside(x, y)) return; const dd = (x - px) ** 2 + (y - py) ** 2; if (dd < d) { d = dd; bestR = r; } });
   return bestR;
 }
-const courant = () => hovered || pinned || best() || RUNS[RUNS.length - 1] || null;
+let dernier = null;   // identifiant du dernier entraînement survolé : il reste affiché quand la souris s'en va
+const courant = () => { if (hovered) dernier = hovered.id; return hovered || pinned || byId(dernier) || best() || RUNS[RUNS.length - 1] || null; };
 let drag = null, moved = false;
 svg.addEventListener("pointerdown", ev => { drag = { p: svgPoint(ev), v: { ...view } }; moved = false; svg.setPointerCapture(ev.pointerId); });
 svg.addEventListener("pointermove", ev => {
