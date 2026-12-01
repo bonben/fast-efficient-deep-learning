@@ -5,6 +5,7 @@ Tourne sur la machine de l'enseignant, sans dépendance (bibliothèque standard 
     /                 page du cours : boutons Cours, Quiz, Résultats, Dépôt ONNX
     /cours            supports (les PDF de cours/*/)
     /resultats        tous les entraînements de la classe : nuage de points, fiche au survol, tableau
+    /prof?cle=...     page de l'enseignant : lien vers le pilotage du quiz, composition des groupes (clé dans data/cle.txt)
     /api/...          reçoit les entraînements envoyés par main.py, sert les données à la page
 
 Données dans suivi/data/ : suivi.sqlite, onnx/<id>.onnx, code.txt (code de la classe).
@@ -56,6 +57,7 @@ with base() as db:
         PRIMARY KEY(run, epoque))""")
     # mesures du banc Raspberry Pi, rattachées aux entraînements par l'empreinte du fichier ONNX
     db.execute("CREATE TABLE IF NOT EXISTS mesure(sid INTEGER PRIMARY KEY, sha256 TEXT, groupe TEXT, etat TEXT, resultat TEXT)")
+    db.execute("CREATE TABLE IF NOT EXISTS membre(groupe TEXT, etudiant TEXT PRIMARY KEY)")  # qui est sur quel poste
     if "sha256" not in [c[1] for c in db.execute("PRAGMA table_info(run)")]:
         db.execute("ALTER TABLE run ADD COLUMN sha256 TEXT")
         for nom in os.listdir(ONNX):
@@ -77,6 +79,56 @@ def groupes_admis():
             return [l.strip() for l in f if l.strip()]
     except OSError:
         return []
+
+
+def lignes(nom):
+    try:
+        with open(os.path.join(DATA, nom)) as f:
+            return [l.strip() for l in f if l.strip()]
+    except OSError:
+        return []
+
+
+def cle_prof():
+    return (lignes("cle.txt") or [""])[0]
+
+
+def etat_groupes():
+    """Pour la page de l'enseignant : postes, étudiants (data/etudiants.txt), composition des groupes, runs reçus."""
+    with base() as db:
+        membres = {}
+        for m in db.execute("SELECT groupe, etudiant FROM membre ORDER BY rowid"):
+            membres.setdefault(m["groupe"], []).append(m["etudiant"])
+        runs = {r["groupe"]: r["n"] for r in db.execute("SELECT groupe, count(*) AS n FROM run GROUP BY groupe")}
+    return {"postes": [g for g in groupes_admis() if g != "prof"], "etudiants": lignes("etudiants.txt"),
+            "membres": membres, "runs": runs}
+
+
+PAGE_PROF = """<h1>Enseignant</h1><p class=sous><a href="./">Page du cours</a></p>
+<a class=btn style="--c:var(--p7)" href="quiz/prof?cle=CLE"><b>Quiz</b><span>Piloter les questions, écran à projeter</span></a>
+<a class=btn style="--c:var(--p3)" href="resultats"><b>Résultats</b><span>Les entraînements de la classe</span></a>
+<h2>Groupes</h2>
+<p class=sous id=bilan></p>
+<table id=t></table>
+<style>h2{margin:1.6rem 0 .2rem}table{border-collapse:collapse;width:100%}td{padding:5px 6px;border-bottom:1px solid var(--rule)}
+td:first-child{font-weight:600;white-space:nowrap}select{font:inherit;padding:4px;max-width:100%;width:100%}
+.n{color:var(--muted);font-size:.85rem;white-space:nowrap}.ok{color:var(--p3)}.wrap{max-width:980px}</style>
+<script>
+const K="CLE";let E={};
+async function charge(){E=await (await fetch("api/groupes?cle="+K)).json();dessine()}
+function dessine(){
+  const pris=new Set(Object.values(E.membres).flat());
+  document.getElementById("bilan").textContent=pris.size+" étudiants placés sur "+E.etudiants.length+". Restent : "+(E.etudiants.filter(e=>!pris.has(e)).join(", ")||"personne")+".";
+  document.getElementById("t").innerHTML=E.postes.map(p=>{const m=E.membres[p]||[];
+    return "<tr><td>"+p+"</td>"+[0,1,2].map(i=>"<td><select data-p='"+p+"' data-i='"+i+"'><option value=''>"+(i<2?"étudiant "+(i+1):"(troisième)")+"</option>"+
+      E.etudiants.filter(e=>!pris.has(e)||e===m[i]).map(e=>"<option"+(e===m[i]?" selected":"")+">"+e+"</option>").join("")+"</select></td>").join("")+
+      "<td class='n"+(E.runs[p]?" ok":"")+"'>"+(E.runs[p]?E.runs[p]+" run"+(E.runs[p]>1?"s":""):"aucun run")+"</td></tr>"}).join("");
+}
+document.getElementById("t").addEventListener("change",async ev=>{
+  const p=ev.target.dataset.p,m=[...document.querySelectorAll("select[data-p='"+p+"']")].map(s=>s.value).filter(Boolean);
+  E=await (await fetch("api/groupes?cle="+K,{method:"POST",body:JSON.stringify({poste:p,membres:m})})).json();dessine()});
+charge();setInterval(()=>{if(!document.activeElement||document.activeElement.tagName!=="SELECT")charge()},5000);
+</script>"""
 
 
 def supports():
@@ -212,6 +264,11 @@ class Handler(BaseHTTPRequestHandler):
             return self.fichier(p, "application/pdf") if p else self.envoi("absent", code=404)
         if c == "/resultats":
             return self.fichier(os.path.join(ICI, "resultats.html"), "text/html; charset=utf-8")
+        if c in ("/prof", "/api/groupes"):
+            cle = cle_prof()
+            if not cle or not hmac.compare_digest(parse_qs(u.query).get("cle", [""])[0].encode(), cle.encode()):
+                return self.envoi("clé manquante ou fausse", code=403)
+            return self.envoi(page("Enseignant", PAGE_PROF.replace("CLE", cle)) if c == "/prof" else etat_groupes())
         if c == "/api/runs":
             return self.envoi(liste_runs())
         m = re.fullmatch(r"/api/diff/(\w+)", c)
@@ -230,6 +287,20 @@ class Handler(BaseHTTPRequestHandler):
         if n > ONNX_MAX:
             return self.envoi({"erreur": "trop gros"}, code=413)
         corps = self.rfile.read(n)
+        if u.path == "/api/groupes":
+            cle = cle_prof()
+            if not cle or not hmac.compare_digest(parse_qs(u.query).get("cle", [""])[0].encode(), cle.encode()):
+                return self.envoi({"erreur": "clé manquante ou fausse"}, code=403)
+            d = json.loads(corps)
+            poste, connus = str(d.get("poste", "")), set(lignes("etudiants.txt"))
+            if poste not in groupes_admis():
+                return self.envoi({"erreur": "poste inconnu"}, code=400)
+            with VERROU, base() as db:
+                db.execute("DELETE FROM membre WHERE groupe=?", (poste,))
+                for e in d.get("membres", [])[:3]:
+                    if e in connus:
+                        db.execute("INSERT OR REPLACE INTO membre VALUES(?,?)", (poste, e))
+            return self.envoi(etat_groupes())
         if u.path == "/api/onnx":
             q = parse_qs(u.query)
             run = self.run_autorise(q.get("id", [""])[0], q.get("cle", [""])[0])
