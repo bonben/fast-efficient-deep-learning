@@ -31,6 +31,7 @@ os.makedirs(ONNX, exist_ok=True)
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8796
 TITRE = "Efficient Deep Learning"
 SOUS_TITRE = "ENSEIRB-MATMECA, décembre 2026"
+ADRESSE = os.environ.get("EFFDL_ADRESSE", "https://roustam.tail998fff.ts.net:10000")  # celle du QR code (qr.svg)
 LIEN_QUIZ = os.environ.get("EFFDL_QUIZ", "quiz/")
 LIEN_BANC = os.environ.get("EFFDL_BANC", "https://roustam.tail998fff.ts.net:8443")
 ONNX_MAX = 64 * 1024 * 1024
@@ -93,6 +94,7 @@ STYLE = """
 a.btn{display:block;background:var(--panel);border:1px solid var(--rule);border-left:8px solid var(--c);border-radius:6px;
 padding:18px 20px;margin:14px 0;text-decoration:none;color:var(--fg)}a.btn b{font-size:1.3rem;display:block}
 a.btn span{color:var(--muted);font-size:.95rem}a.btn:hover{border-color:var(--c)}a{color:var(--p1)}
+p.qr{text-align:center;color:var(--muted);margin-top:28px}p.qr img{width:min(340px,80%);height:auto}
 """
 
 
@@ -106,7 +108,8 @@ def accueil():
 <a class=btn style="--c:var(--p1)" href="cours"><b>Cours</b><span>Les supports projetés en séance</span></a>
 <a class=btn style="--c:var(--p7)" href="{LIEN_QUIZ}"><b>Quiz</b><span>Répondre aux questions posées pendant le cours</span></a>
 <a class=btn style="--c:var(--p3)" href="resultats"><b>Résultats</b><span>Tous les entraînements de la classe : courbes, architectures, commandes</span></a>
-<a class=btn style="--c:var(--p9)" href="{LIEN_BANC}"><b>Dépôt ONNX</b><span>Mesure sur la Raspberry Pi 5 et classement</span></a>""")
+<a class=btn style="--c:var(--p9)" href="{LIEN_BANC}"><b>Dépôt ONNX</b><span>Mesure sur la Raspberry Pi 5 et classement</span></a>
+<p class=qr><img src="qr.svg" alt="QR code de cette page"><br>{ADRESSE}</p>""")
 
 
 def page_cours():
@@ -147,6 +150,8 @@ class Handler(BaseHTTPRequestHandler):
         c = u.path.rstrip("/") or "/"
         if c == "/":
             return self.envoi(accueil())
+        if c == "/qr.svg":
+            return self.fichier(os.path.join(ICI, "qr.svg"), "image/svg+xml")
         if c == "/cours":
             return self.envoi(page_cours())
         m = re.fullmatch(r"/cours/([\w-]+)\.pdf", c)
