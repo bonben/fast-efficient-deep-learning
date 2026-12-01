@@ -37,19 +37,19 @@
   \begin{comparetable}[\small]{l L}
     \rowhead{Jour 1} & Rappels sur les réseaux et leur entraînement, sous l'angle de la complexité.
       Déploiement ONNX. Augmentation de données. Factorisation. \textbf{Défi collectif.} \\ \rowrule
-    \rowhead{Jour 2} & Présentation des résultats du défi. Compression d'un réseau entraîné :
+    \rowhead{Jour 2} & Présentation du défi par la classe. Compression d'un réseau entraîné :
       élagage, quantification, distillation. \\ \rowrule
-    \rowhead{Jour 3} & Travaux par groupe, mesures sur la cible, bilan. \\
+    \rowhead{Jour 3} & Travaux par groupe, mesures sur la cible. Présentations par technique. \\
   \end{comparetable}
   \gap
   \begin{twocols}
     \begin{infobox}{Jour 1 : défi collectif}
       Toute la classe cherche le réseau le plus petit possible qui atteint 90\,\% sur CIFAR-10.
-      Résultats présentés jeudi matin.
+      Présentation de la classe jeudi matin.
     \end{infobox}
   \nextcol
     \begin{infobox}{Jours 2 et 3 : par groupe}
-      Chaque groupe approfondit une technique différente et la mesure sur une Raspberry Pi 5.
+      Chaque groupe approfondit une technique, mesurée sur Raspberry Pi 5. Présentations vendredi.
     \end{infobox}
   \end{twocols}
 \end{frame}
@@ -824,11 +824,11 @@ python3.11 main.py --blocks 2 2 2 2 --widths 64 --export_only
   \begin{comparetable}[\small]{l L}
     \rowhead{Mercredi} & Fin de matinée : répartition de l'espace de recherche entre les groupes. Ensuite : entraînements courts (30 époques). \\ \rowrule
     \rowhead{Mercredi soir} & Chaque poste lance un entraînement long, qui tourne pendant la nuit. \\ \rowrule
-    \rowhead{Jeudi matin} & Chaque groupe présente ses expériences à la classe : questions posées, résultats, conclusions. \\ \rowrule
-    \rowhead{Ensuite} & Fin du travail commun. Chaque groupe choisit une technique différente à approfondir. \\
+    \rowhead{Jeudi matin} & Une présentation de la classe, par trois rapporteurs : stratégie, choix, résultat. \\ \rowrule
+    \rowhead{Ensuite} & Fin du travail commun. Chaque groupe approfondit une technique, présentée vendredi. \\
   \end{comparetable}
   \gap
-  \aside{La présentation s'appuie sur la page Résultats : pas de diapositives à préparer.}
+  \aside{Support : la page Résultats et trois diapositives au plus. Préparation jeudi de 8 h 00 à 8 h 50.}
 \end{frame}
 
 \begin{frame}
@@ -892,7 +892,7 @@ python3.11 main.py --blocks 2 2 2 2 --widths 64 --export_only
       \end{itemize}
     \end{infobox}
   \end{twocols}
-  \aside{C'est le support des présentations de jeudi matin.}
+  \aside{C'est le support de la présentation de jeudi matin.}
 \end{frame}
 
 % ===========================================================================
@@ -1283,7 +1283,7 @@ nn.Conv2d(c_in, c_out, 1, bias=False)
     \item Factoriser réduit paramètres et MAC. Le gain en latence se mesure sur la cible.
   \end{enumerate}
   \gap
-  \keypoint{Jeudi matin : présentation des résultats du défi. Puis élagage, quantification, distillation.}
+  \keypoint{Jeudi matin : présentation du défi par la classe. Puis élagage, quantification, distillation.}
 \end{frame}
 
 \end{document}
