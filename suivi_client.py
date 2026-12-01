@@ -66,7 +66,11 @@ class Run:
             self.id, self.key = answer["id"], answer["cle"]
             print(f"Run {self.id}, group {group}: {SERVER}/resultats")
         except urllib.error.HTTPError as e:
-            sys.exit(f"The results server refused the run: {e.read().decode(errors='replace')}\n"
+            try:
+                reason = json.loads(e.read()).get("erreur", "")
+            except ValueError:
+                reason = f"HTTP {e.code}"
+            sys.exit(f"The results server refused the run: {reason}\n"
                      f"Check your group and class code (python3.11 main.py --group ... --code ...).")
         except Exception as e:
             print(f"Results server unreachable ({type(e).__name__}): the run {self.id} stays local, in runs/.")

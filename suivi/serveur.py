@@ -70,6 +70,15 @@ def code_classe():
         return ""
 
 
+def groupes_admis():
+    """Noms de groupe acceptés : une ligne par nom dans data/groupes.txt. Sans ce fichier, tout nom est accepté."""
+    try:
+        with open(os.path.join(DATA, "groupes.txt")) as f:
+            return [l.strip() for l in f if l.strip()]
+    except OSError:
+        return []
+
+
 def supports():
     """Les PDF de cours/<dossier>/<dossier>.pdf, dans l'ordre des noms."""
     d = os.path.join(RACINE, "cours")
@@ -244,6 +253,12 @@ class Handler(BaseHTTPRequestHandler):
             groupe = re.sub(r"\s+", " ", str(d.get("group", ""))).strip()[:30]
             if not groupe:
                 return self.envoi({"erreur": "nom de groupe manquant"}, code=400)
+            admis = groupes_admis()
+            if admis:
+                trouve = [g for g in admis if g.lower() == groupe.lower()]
+                if not trouve:
+                    return self.envoi({"erreur": "groupe inconnu : " + groupe + ". Noms acceptés : " + ", ".join(admis)}, code=403)
+                groupe = trouve[0]
             run, cle, t = secrets.token_hex(4), secrets.token_hex(8), time.time()
             with VERROU, base() as db:
                 db.execute("INSERT INTO run VALUES(?,?,?,?,?,NULL,?,?,?,NULL,?,?,?,?,NULL)",
