@@ -1,0 +1,14 @@
+% Élagage de filtres dans un bloc résiduel : seules les feature maps internes changent
+\begin{tikzpicture}[x=1mm, y=1mm]
+  \node[box, minimum width=14mm, minimum height=8mm] (e) at (0,0) {entrée\\$F$};
+  \node[box, fill=Paired-2, draw=Paired-1, minimum width=20mm, minimum height=8mm] (c1) at (30,0) {conv 3\x{}3\\$F \rightarrow F_i$};
+  \node[hl, box, minimum width=14mm, minimum height=8mm] (m) at (57,0) {$F_i$\\feature maps};
+  \node[box, fill=Paired-2, draw=Paired-1, minimum width=20mm, minimum height=8mm] (c2) at (84,0) {conv 3\x{}3\\$F_i \rightarrow F$};
+  \node[box, circle, minimum size=6mm, inner sep=0pt] (p) at (106,0) {$+$};
+  \node[box, minimum width=14mm, minimum height=8mm] (s) at (124,0) {sortie\\$F$};
+  \draw[arr] (e) -- (c1); \draw[arr] (c1) -- (m); \draw[arr] (m) -- (c2); \draw[arr] (c2) -- (p); \draw[arr] (p) -- (s);
+  \draw[arr] (e.north) -- ++(0,7) -| (p.north);
+  \node[lbl] at (57,13.5) {raccourci : inchangé};
+  \node[lbl] at (30,-8.5) {filtres retirés ici};
+  \node[lbl] at (84,-8.5) {kernels retirés ici};
+\end{tikzpicture}

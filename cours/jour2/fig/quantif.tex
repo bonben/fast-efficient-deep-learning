@@ -1,0 +1,14 @@
+% Quantification simulée des poids du ResNet-14 de largeur 32 (scripts/quantif_poids.py)
+\begin{tikzpicture}
+\begin{axis}[
+  width=80mm, height=48mm, xmin=1.5, xmax=8.5, ymin=0, ymax=100, x dir=reverse,
+  xtick={8,6,4,3,2}, xlabel={bits par poids}, ylabel={précision (\%)}, label style={font=\footnotesize},
+  tick label style={font=\scriptsize}, axis lines*=left, ymajorgrids, grid style={Paired-2},
+  legend style={font=\footnotesize, draw=none, at={(0.03,0.05)}, anchor=south west, legend cell align=left},
+]
+\addplot[black, line width=0.6pt, dashed, forget plot] table[x=bits, y=acc] {fig/quantif_ref.dat};
+\addplot[Paired-5, line width=1.1pt, mark=*, mark size=1.4pt] table[x=bits, y=acc] {fig/quantif_ptq.dat};
+\addplot[Paired-1, line width=1.1pt, mark=*, mark size=1.4pt] table[x=bits, y=acc] {fig/quantif_qat.dat};
+\legend{sans réentraînement, avec 5 époques}
+\end{axis}
+\end{tikzpicture}

@@ -1,0 +1,23 @@
+% Distillation de Hinton : le student imite les sorties adoucies du teacher
+\begin{tikzpicture}[x=1mm, y=0.82mm]
+  \node[box, minimum width=14mm, minimum height=7mm] (img) at (0,0) {image};
+  \node[box, fill=Paired-2, draw=Paired-1, minimum width=20mm, minimum height=7mm] (t) at (28,7) {teacher (figé)};
+  \node[box, fill=Paired-4, draw=Paired-3, minimum width=20mm, minimum height=7mm] (s) at (28,-7) {student};
+  \node[box, minimum width=22mm, minimum height=6mm] (pt) at (58,7) {softmax à $T$};
+  \node[box, minimum width=22mm, minimum height=6mm] (pst) at (58,-2) {softmax à $T$};
+  \node[box, minimum width=22mm, minimum height=6mm] (ps) at (58,-12) {softmax};
+  \node[box, fill=Paired-8, draw=Paired-7, minimum width=12mm, minimum height=6mm] (kl) at (86,2.5) {KL};
+  \node[box, fill=Paired-8, draw=Paired-7, minimum width=12mm, minimum height=6mm] (ce) at (86,-12) {CE};
+  \node[box, circle, minimum size=7mm, inner sep=0pt] (L) at (110,-4.5) {$\mathcal{L}$};
+  \node[lbl] (y) at (86,-23) {étiquette $y$};
+  \draw[arr] (img.east) -- ++(3,0) |- (t.west);
+  \draw[arr] (img.east) -- ++(3,0) |- (s.west);
+  \draw[arr] (t) -- (pt);
+  \draw[arr] (s.east) -- ++(3.5,0) |- (pst.west);
+  \draw[arr] (s.east) -- ++(3.5,0) |- (ps.west);
+  \draw[arr] (pt.east) -- ++(5,0) |- ([yshift=1.5mm]kl.west);
+  \draw[arr] (pst.east) -- ++(5,0) |- ([yshift=-1.5mm]kl.west);
+  \draw[arr] (ps) -- (ce); \draw[arr] (y) -- (ce);
+  \draw[arr] (kl.east) -| node[lbl, pos=0.25, above] {$\alpha\,T^2$} (L.north);
+  \draw[arr] (ce.east) -| node[lbl, pos=0.25, below] {$1-\alpha$} (L.south);
+\end{tikzpicture}

@@ -1,0 +1,503 @@
+% Efficient Deep Learning, ENSEIRB-MATMECA, session de décembre 2026 : support du jour 2.
+% Compilation : latexmk -pdf jour2.tex (thème imtacours dans theme/, lien vers ../jour1/theme).
+% Tous les chiffres viennent de mesures.md (scripts/mesures.py, scripts/quantif_poids.py, banc Raspberry Pi), 1/12/2026.
+\documentclass[aspectratio=169]{beamer}
+\makeatletter\def\input@path{{theme/}}\makeatother
+\usetheme{imtacours}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\renewcommand{\labname}{TP}
+\lstset{language=Python}
+\newcommand{\x}{$\times$}
+
+\title[Efficient Deep Learning, jour 2]{Efficient Deep Learning}
+\subtitle{Jour 2 : élagage, quantification, distillation}
+\author{Mathieu Léonardon}
+\institute{IMT Atlantique}
+\date{ENSEIRB-MATMECA, 3 décembre 2026}
+
+\begin{document}
+
+\titleframe
+
+% ===========================================================================
+\begin{frame}
+  \frametitle{Déroulé du jour 2}
+  \begin{comparetable}[\small]{l l L}
+    \thead{Heure} & \thead{Durée} & \thead{Contenu} \\
+    \midrule
+    8 h 00 & 50 min & Résultats de la nuit, dépôts sur la carte, préparation de la présentation \\ \rowrule
+    8 h 50 & 40 min & Présentation du défi par la classe, questions, bilan \\ \rowrule
+    9 h 30 & 30 min & Élagage \\ \rowrule
+    10 h 10 & 45 min & Quantification \\ \rowrule
+    10 h 55 & 35 min & Distillation \\ \rowrule
+    11 h 30 & 40 min & Répartition des techniques entre les groupes, premiers essais \\ \rowrule
+    14 h 00 & 120 min & TP par groupe \\
+  \end{comparetable}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Présentation du défi}
+  \begin{twocols}
+    \begin{labbox}{8 h 00 à 8 h 50 : préparation}
+      \begin{itemize}
+        \item Relever les entraînements de la nuit.
+        \item Déposer les meilleurs modèles sur la carte.
+        \item Près de 90\,\% : répéter avec une autre graine (\texttt{-{}-seed}).
+        \item Choisir le réseau retenu et calculer le score.
+      \end{itemize}
+    \end{labbox}
+  \nextcol
+    \begin{infobox}{8 h 50 : une présentation, un porte-parole}
+      \begin{enumerate}
+        \item \textbf{Stratégie} : découpage de l'espace de recherche, répartition des essais.
+        \item \textbf{Choix} : les décisions prises et la mesure qui justifie chacune.
+        \item \textbf{Résultat} : réseau retenu, précision, latence, score.
+      \end{enumerate}
+    \end{infobox}
+  \end{twocols}
+  \aside{15 minutes, trois diapositives au plus. Questions à tous les groupes.}
+\end{frame}
+
+% ===========================================================================
+\section{Compresser un réseau entraîné}
+
+\begin{frame}
+  \frametitle{Du jour 1 au jour 2}
+  \begin{twocols}
+    \begin{infobox}{Jour 1}
+      Choisir \textbf{avant l'entraînement} un réseau plus petit (dimensionnement, factorisation), puis bien l'entraîner.
+    \end{infobox}
+  \nextcol
+    \begin{infobox}{Jour 2}
+      Partir d'un réseau \textbf{déjà entraîné} et le compresser, ou s'en servir pour entraîner un réseau plus petit.
+    \end{infobox}
+  \end{twocols}
+  \[
+    \text{taille en mémoire} \;=\; \underbrace{\text{nombre de poids}}_{\text{élagage}}
+    \;\times\; \underbrace{\text{bits par poids}}_{\text{quantification}}
+  \]
+  \begin{itemize}
+    \item ResNet-14 de largeur 32 : 696\,618 poids \x{} 32 bits = \textbf{2,79 Mo}. C'est la taille du fichier ONNX.
+    \item La \textbf{distillation} ne réduit rien : elle améliore la précision d'un petit réseau.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Réseaux utilisés dans ce support}
+  \begin{comparetable}[\small]{L r r r r}
+    & \thead{Paramètres} & \thead{MAC} & \thead{Précision} & \thead{Latence} \\
+    \midrule
+    \rowhead{ResNet-14, largeur 64} (teacher) & 2\,777\,674 & 421 M & 93,26\,\% & 28,3 ms \\ \rowrule
+    \rowhead{ResNet-14, largeur 32} (réseau de base) & 696\,618 & 106 M & 91,86\,\% & 8,02 ms \\ \rowrule
+    \rowhead{ResNet-14, largeur 16} & 175\,258 & 26,7 M & 89,08\,\% & 2,46 ms \\ \rowrule
+    \rowhead{ResNet-8, largeur 16} (défaut) & 78\,042 & 12,5 M & 85,38\,\% & 1,20 ms \\
+  \end{comparetable}
+  \gap
+  \begin{itemize}
+    \item Recette de \texttt{main.py}, 30 époques, graine 0. Latence mesurée sur la Raspberry Pi 5, une image, un fil.
+    \item D'une graine à l'autre, la précision varie jusqu'à 1 point.
+  \end{itemize}
+  \source{Mesures du 1\textsuperscript{er} décembre 2026 (\texttt{cours/jour2/mesures.md}).}
+\end{frame}
+
+% ===========================================================================
+\section{Élagage}
+
+\begin{frame}
+  \frametitle{Élagage (pruning) : principe}
+  \begin{itemize}
+    \item Un réseau entraîné contient beaucoup de poids qui ne servent presque à rien.
+    \item Han et al. (2015) : 89\,\% des poids d'AlexNet et 92\,\% de ceux de VGG-16 retirés, sans perte de précision sur ImageNet.
+  \end{itemize}
+  \gap
+  \begin{twocols}
+    \begin{infobox}{Critère le plus simple}
+      La \textbf{valeur absolue} : un poids proche de zéro contribue peu. Les plus petits sont mis à zéro.
+    \end{infobox}
+  \nextcol
+    \begin{infobox}{Où comparer}
+      \textbf{Local} : la même fraction dans chaque couche.\\
+      \textbf{Global} : tous les poids du réseau comparés entre eux.
+    \end{infobox}
+  \end{twocols}
+  \source{LeCun et al., Optimal Brain Damage, 1990. Han et al., Learning both Weights and Connections, NeurIPS 2015.}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Poids isolés ou filtres entiers}
+  \centering
+  \input{fig/structure.tex}
+  \par\raggedright
+  \begin{itemize}
+    \item \textbf{Non structuré} : des poids isolés. La couche garde sa forme : $k^2 F_e F_s$ valeurs, dont beaucoup de zéros.
+    \item \textbf{Structuré} : des filtres entiers. La couche a moins de feature maps en sortie : paramètres et MAC baissent vraiment.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Élaguer, puis réentraîner}
+  \begin{figtext}[0.6]
+    \input{fig/elagage.tex}
+  \nextcol
+    Réseau de base, élagage global des poids.
+    \begin{enumerate}
+      \item Entraîner.
+      \item Retirer une fraction des poids.
+      \item Réentraîner quelques époques (fine-tuning), les poids retirés restant à zéro.
+    \end{enumerate}
+    \figsource{Fine-tuning : 5 époques, pas d'apprentissage 0,01.}
+  \end{figtext}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Élagage de poids : mesures}
+  \begin{textfig}[0.5]
+    \begin{comparetable}[\small]{r r r r}
+      \thead{Retiré} & \thead{Restants} & \thead{Sans} & \thead{Avec} \\
+      \midrule
+      0\,\% & 694\,368 & 91,86 & \\ \rowrule
+      50\,\% & 347\,184 & 90,91 & 91,79 \\ \rowrule
+      70\,\% & 208\,310 & 79,00 & 91,63 \\ \rowrule
+      80\,\% & 138\,874 & 48,01 & 91,24 \\ \rowrule
+      90\,\% & 69\,437 & 18,38 & 89,81 \\ \rowrule
+      95\,\% & 34\,718 & 10,33 & 86,22 \\
+    \end{comparetable}
+  \nextcol
+    \begin{itemize}
+      \item 80\,\% des poids retirés pour 0,6 point.
+      \item Sans réentraînement, la précision s'effondre au-delà de 50\,\%.
+    \end{itemize}
+    \begin{alertbox}{Sur la Raspberry Pi, à 90\,\%}
+      Latence : 8,04 ms contre 8,02 ms.\\
+      Fichier : 2,79 Mo, inchangé.\\
+      Des zéros dans un tenseur dense ne font gagner ni temps ni place.
+    \end{alertbox}
+  \end{textfig}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Élagage de filtres dans un bloc résiduel}
+  \centering
+  \input{fig/bloc.tex}
+  \par\raggedright
+  \begin{itemize}
+    \item Retirer un filtre de la première convolution retire une feature map interne, donc un kernel dans chaque filtre de la seconde.
+    \item L'entrée et la sortie du bloc gardent $F$ feature maps : le raccourci et les blocs voisins ne changent pas.
+    \item Critère : la norme L1 du filtre (somme des valeurs absolues de ses poids).
+  \end{itemize}
+  \source{Li et al., Pruning Filters for Efficient ConvNets, ICLR 2017.}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Élagage de filtres : mesures}
+  \begin{comparetable}[\small]{L r r r r}
+    & \thead{Paramètres} & \thead{MAC} & \thead{Précision} & \thead{Latence} \\
+    \midrule
+    \rowhead{Réseau de base} & 696\,618 & 106 M & 91,86\,\% & 8,02 ms \\ \rowrule
+    \rowhead{25\,\% des filtres retirés} & 525\,898 & 79,8 M & 92,01\,\% & 6,26 ms \\ \rowrule
+    \rowhead{50\,\%} & 355\,178 & 53,8 M & 90,98\,\% & 4,45 ms \\ \rowrule
+    \rowhead{75\,\%} & 184\,458 & 27,9 M & 89,62\,\% & 2,72 ms \\ \rowrule
+    \rowhead{ResNet-14, largeur 16, direct} & 175\,258 & 26,7 M & 89,08\,\% & 2,46 ms \\
+  \end{comparetable}
+  \begin{itemize}
+    \item La latence suit les MAC : le gain est réel sur la carte.
+    \item À 75\,\% : pas mieux qu'un réseau étroit entraîné directement (89,46\,\% sur trois graines).
+  \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]
+  \frametitle{Outil : \texttt{prune.py}}
+\begin{lstlisting}[style=sh]
+python3.11 prune.py RUN.pt --amount 0.8                          # poids
+python3.11 prune.py RUN.pt --amount 0.5 --structured --epochs 10  # filtres
+\end{lstlisting}
+  \begin{itemize}
+    \item \texttt{RUN.pt} : le checkpoint écrit par \texttt{main.py} à la fin d'un entraînement.
+    \item Affiche la précision juste après l'élagage, réentraîne (\texttt{-{}-epochs}, \texttt{-{}-lr 0.01}), écrit un checkpoint et un ONNX.
+    \item Le run est envoyé à la page Résultats, comme un entraînement.
+    \item \texttt{-{}-structured} : même fraction dans chaque bloc. Convolutions groupées refusées.
+  \end{itemize}
+  \aside{Pistes : élagage en plusieurs pas, fraction différente selon les blocs, fine-tuning plus long, autre critère.}
+\end{frame}
+
+% ===========================================================================
+\section{Quantification}
+
+\begin{frame}
+  \frametitle{Quantification : motivation}
+  \begin{textfig}[0.52]
+    \begin{comparetable}[\small]{L r}
+      \thead{Opération} & \thead{Énergie (pJ)} \\
+      \midrule
+      addition entière 8 bits & 0,03 \\ \rowrule
+      multiplication entière 8 bits & 0,2 \\ \rowrule
+      addition flottante 32 bits & 0,9 \\ \rowrule
+      multiplication flottante 32 bits & 3,7 \\ \rowrule
+      lecture 32 bits en DRAM & 640 \\
+    \end{comparetable}
+  \nextcol
+    \begin{itemize}
+      \item 8 bits au lieu de 32 : 4 fois moins de mémoire.
+      \item Des opérations 20 à 30 fois moins coûteuses.
+      \item Sur un processeur : 4 fois plus de valeurs par registre vectoriel, 4 fois plus de données dans le cache.
+    \end{itemize}
+  \end{textfig}
+  \source{Horowitz, Computing's Energy Problem, ISSCC 2014 (technologie 45 nm).}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Quantifier un poids}
+  \begin{figtext}[0.42]
+    \input{fig/escalier.tex}
+    \figsource{3 bits : 7 niveaux, de $-3s$ à $3s$.}
+  \nextcol
+    \textbf{Uniforme symétrique} sur $b$ bits, \textbf{facteur d'échelle} $s$ :
+    \[
+      s = \frac{\max |w|}{2^{b-1} - 1} \quad\; w_q = \mathrm{round}\!\left(\frac{w}{s}\right) \quad\; \hat{w} = s \, w_q
+    \]
+    \begin{itemize}
+      \item $w_q$ : un \textbf{entier} entre $-(2^{b-1}-1)$ et $2^{b-1}-1$. $s$ : un réel.
+      \item On stocke les $w_q$ sur $b$ bits, et un $s$ par filtre.
+      \item 8 bits : de $-127$ à $127$. 2 bits : $-s$, $0$, $+s$.
+    \end{itemize}
+  \end{figtext}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Calculer en entiers : sortie $y_j$ du filtre $j$}
+  \[
+    y_j = \sum_{i} x_i \, w_{ij} \approx \sum_{i} \big(s_x\, x_{q,i}\big)\big(s_{w,j}\, w_{q,ij}\big)
+    = \underbrace{s_x\, s_{w,j}}_{\text{réel}}
+    \cdot \underbrace{\textstyle\sum_{i} x_{q,i}\, w_{q,ij}}_{\text{entiers}}
+  \]
+  \begin{itemize}
+    \item Les facteurs d'échelle sortent de la somme s'ils ne dépendent pas de $i$ : un $s_x$ pour l'entrée, un $s_{w,j}$ par filtre.
+    \item Il faut quantifier aussi les \textbf{activations} : leur plage se mesure sur quelques images (calibration).
+  \end{itemize}
+  \keypoint{Poids quantifiés : moins de mémoire. Poids et activations quantifiés : moins de calcul aussi.}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Après l'entraînement, ou pendant}
+  \begin{twocols}
+    \begin{infobox}{Après l'entraînement (PTQ)}
+      Les poids d'un réseau entraîné sont arrondis. Rapide : quelques images de calibration, pas d'entraînement.
+    \end{infobox}
+  \nextcol
+    \begin{infobox}{Pendant un réentraînement (QAT)}
+      Le calcul utilise les poids quantifiés ; le gradient met à jour une copie en flottants.
+    \end{infobox}
+  \end{twocols}
+  \gap
+  \begin{itemize}
+    \item Difficulté : l'arrondi a une dérivée nulle presque partout.
+    \item \textbf{Straight-through estimator} : pour le gradient, l'arrondi est traité comme l'identité.
+  \end{itemize}
+  \[ w_q = w + \mathrm{sg}\big(q(w) - w\big) \qquad \text{(sg : le gradient ne passe pas)} \]
+  \centering\texttt{w + (quantize(w, bits) - w).detach()}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Quantification des poids : mesures}
+  \begin{figtext}[0.6]
+    \input{fig/quantif.tex}
+  \nextcol
+    Réseau de base, poids seuls, une échelle par filtre.
+    \begin{itemize}
+      \item \textbf{8 et 6 bits} : aucune perte.
+      \item \textbf{4 bits} : 2 points perdus, repris en 5 époques.
+      \item \textbf{3 bits} : 74,8\,\% sans réentraînement, 91,4\,\% avec.
+      \item \textbf{2 bits} : 10,3\,\% et 85,2\,\%.
+    \end{itemize}
+    \figsource{Tirets : réseau en flottants (91,86\,\%). Quantification simulée : calcul en flottants.}
+  \end{figtext}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Quantification 8 bits sur la Raspberry Pi}
+  \begin{comparetable}[\small]{L r r r r}
+    & \thead{Fichier} & \thead{Précision} & \thead{Latence} & \thead{Débit (4 fils)} \\
+    \midrule
+    \rowhead{Réseau de base, flottants 32 bits} & 2,79 Mo & 91,85\,\% & 8,02 ms & 377 images/s \\ \rowrule
+    \rowhead{Réseau de base, entiers 8 bits} & 0,75 Mo & 91,82\,\% & 2,34 ms & 1\,439 images/s \\ \rowrule
+    \rowhead{Rapport} & \x{}3,7 & & \x{}3,4 & \x{}3,8 \\
+  \end{comparetable}
+  \gap
+  \begin{itemize}
+    \item Poids en entiers 8 bits avec une échelle par filtre, activations en entiers 8 bits, calibrées sur 500 images d'entraînement.
+    \item Le fichier ONNX contient des nœuds de quantification ; le moteur d'inférence les fusionne en convolutions entières.
+    \item Aucun réentraînement : la BatchNorm est déjà fusionnée à l'export (jour 1).
+  \end{itemize}
+  \source{Mesures du 1\textsuperscript{er} décembre 2026, onnxruntime sur Raspberry Pi 5.}
+\end{frame}
+
+\begin{frame}[fragile]
+  \frametitle{Outil : \texttt{quantize.py}}
+\begin{lstlisting}[style=sh]
+python3.11 -m pip install --user onnxruntime     # une seule fois
+python3.11 quantize.py RUN.onnx                  # donne RUN-int8.onnx
+python3.11 submit.py RUN-int8.onnx               # mesure sur la carte
+\end{lstlisting}
+  \begin{itemize}
+    \item Part du fichier ONNX : aucun entraînement, quelques secondes.
+    \item Affiche la taille et la précision des deux fichiers.
+    \item \texttt{-{}-calibration 500} : nombre d'images de calibration. \texttt{-{}-per\_tensor} : une seule échelle par couche.
+  \end{itemize}
+  \aside{Pistes : nombre d'images de calibration, réseaux séparables (plus sensibles), moins de 8 bits avec réentraînement.}
+\end{frame}
+
+% ===========================================================================
+\section{Distillation}
+
+\begin{frame}
+  \frametitle{Ce que sait un réseau entraîné}
+  \begin{textfig}[0.52]
+    Sorties d'un réseau entraîné, pour une photo de la classe Jégo :
+    \gap
+    \begin{comparetable}[\small]{L r r r}
+      & \thead{Jégo} & \thead{Leroux} & \thead{Dallet} \\
+      \midrule
+      \rowhead{Étiquette} & 1 & 0 & 0 \\ \rowrule
+      \rowhead{Logits $z$} & 5 & 3 & $-2$ \\ \rowrule
+      \rowhead{Softmax} & 0,880 & 0,119 & 0,001 \\ \rowrule
+      \rowhead{Softmax, $T = 4$} & 0,562 & 0,341 & 0,098 \\
+    \end{comparetable}
+  \nextcol
+    \begin{itemize}
+      \item L'étiquette dit « Jégo ». Le réseau dit aussi « plutôt Leroux que Dallet ».
+      \item Cette information n'est pas dans l'étiquette, et elle est presque invisible après le softmax.
+      \item La \textbf{température} $T$ adoucit la distribution :
+    \end{itemize}
+    \[ p_i = \frac{e^{z_i / T}}{\sum_j e^{z_j / T}} \]
+  \end{textfig}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Distillation (Hinton et al., 2015)}
+  \centering
+  \input{fig/distillation.tex}
+  \[
+    \mathcal{L} = \alpha\, T^2\, \mathrm{KL}\big(p^{T}_{\text{teacher}} \,\|\, p^{T}_{\text{student}}\big)
+    + (1 - \alpha)\, \mathrm{CE}(y, p_{\text{student}})
+  \]
+  \raggedright
+  \begin{itemize}
+    \item Seule la \textbf{fonction de perte} change. $T^2$ compense les gradients. Usuel : $T$ de 2 à 8, $\alpha$ vers 0,9.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Distillation : mesures}
+  \begin{comparetable}[\small]{L l r r r r}
+    \thead{Student} & & \thead{Graine 0} & \thead{Graine 1} & \thead{Graine 2} & \thead{Moyenne} \\
+    \midrule
+    \rowhead{ResNet-8, largeur 16} & seul & 85,38 & 84,86 & 85,05 & 85,10 \\
+    78\,042 paramètres & avec teacher & 87,17 & 87,39 & 87,17 & \textbf{87,24} \\ \rowrule
+    \rowhead{ResNet-14, largeur 16} & seul & 89,08 & 89,18 & 90,11 & 89,46 \\
+    175\,258 paramètres & avec teacher & 90,53 & 90,47 & 90,41 & \textbf{90,47} \\
+  \end{comparetable}
+  \gap
+  \begin{itemize}
+    \item Teacher : ResNet-14 de largeur 64 (93,26\,\%). $T = 4$, $\alpha = 0{,}9$, 30 époques.
+    \item Gain moyen : 2,1 points pour le ResNet-8, 1,0 point pour le ResNet-14.
+    \item ResNet-14 de largeur 16 : les trois graines passent 90\,\% avec le teacher, une sur trois sans.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Distillation : ce qui compte}
+  \begin{itemize}
+    \item \textbf{Le teacher} : le réseau le plus précis n'est pas toujours le meilleur teacher. Un trop grand écart avec le student réduit le gain.
+    \item \textbf{Ce qui est imité} : les sorties (Hinton), ou les feature maps intermédiaires.
+    \item \textbf{Un effet de régularisation} : le student n'apprend plus des étiquettes dures. Prudence avec Mixup ou CutMix.
+    \item \textbf{Le coût} : une inférence du teacher par lot, à l'entraînement seulement, rien à l'inférence.
+  \end{itemize}
+  \keypoint{La distillation ne change ni les paramètres ni la latence du student : elle déplace le seuil de 90\,\% vers des réseaux plus petits.}
+  \source{Cho et Hariharan, On the Efficacy of Knowledge Distillation, ICCV 2019.}
+\end{frame}
+
+\begin{frame}[fragile]
+  \frametitle{Outil : \texttt{main.py -{}-teacher}}
+\begin{lstlisting}[style=sh]
+python3.11 main.py --blocks 2 2 2 --widths 64 --seed 0        # le teacher
+python3.11 main.py --teacher TEACHER.pt --temperature 4 --alpha 0.9
+python3.11 main.py --init RUN.pt --epochs 5 --lr 0.01         # fine-tuning
+\end{lstlisting}
+  \begin{itemize}
+    \item Le teacher est un checkpoint écrit par \texttt{main.py}. Son architecture est lue dans le fichier.
+    \item Les arguments d'architecture décrivent le student, comme au jour 1.
+    \item \texttt{-{}-seed} : pour comparer avec et sans teacher graine par graine.
+  \end{itemize}
+  \aside{Pistes : température, $\alpha$, choix du teacher, student plus petit que le réseau retenu jeudi matin.}
+\end{frame}
+
+% ===========================================================================
+\section{Travail par groupe}
+
+\begin{frame}
+  \frametitle{Trois techniques}
+  \begin{comparetable}[\small]{l L L L}
+    & \thead{Élagage} & \thead{Quantification} & \thead{Distillation} \\
+    \midrule
+    \rowhead{Réduit} & le nombre de poids & les bits par poids & rien : gain de précision \\ \rowrule
+    \rowhead{Quand} & après, puis fine-tuning & après, ou pendant un fine-tuning & pendant l'entraînement \\ \rowrule
+    \rowhead{Il faut} & un réseau entraîné & un réseau entraîné & un teacher \\ \rowrule
+    \rowhead{Sur la carte} & gain si filtres entiers & \x{}3,4 en latence, \x{}3,7 en taille & celui du student \\
+  \end{comparetable}
+  \gap
+  \begin{itemize}
+    \item Elles se combinent. Deep Compression (Han et al., 2016) : élagage, quantification, codage de Huffman. VGG-16 passe de 552 Mo à 11,3 Mo.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Répartition des techniques}
+  \begin{comparetable}[\small]{l L L}
+    \thead{Technique} & \thead{Groupes} & \thead{Question de départ} \\
+    \midrule
+    \rowhead{Élagage} & & Jusqu'où réduire le réseau retenu en gardant 90\,\% ? Poids ou filtres ? \\[4mm] \rowrule
+    \rowhead{Quantification} & & Que gagne-t-on en latence et en taille ? Quels réseaux y résistent mal ? \\[4mm] \rowrule
+    \rowhead{Distillation} & & Quel réseau plus petit passe 90\,\% avec un teacher ? Quel teacher ? \\[4mm]
+  \end{comparetable}
+  \aside{Point de départ commun : le réseau retenu ce matin et les entraînements de la page Résultats.}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Travail par groupe et présentations de vendredi}
+  \begin{twocols}
+    \begin{labbox}{Jeudi après-midi et vendredi matin}
+      \begin{itemize}
+        \item Une question, une prédiction, un seul changement à la fois.
+        \item Chaque essai porte une \texttt{-{}-note}.
+        \item Chaque résultat est mesuré sur la carte : précision, latence, taille du fichier.
+        \item Près de 90\,\% : répéter avec une autre graine.
+      \end{itemize}
+    \end{labbox}
+  \nextcol
+    \begin{infobox}{Vendredi, 14 h 00 : une présentation par technique}
+      \begin{itemize}
+        \item Les groupes d'une même technique présentent ensemble : 15 minutes, puis 10 minutes de questions.
+        \item Même trame : stratégie, choix, résultat.
+        \item Ce qui n'a pas marché fait partie du résultat.
+      \end{itemize}
+    \end{infobox}
+  \end{twocols}
+\end{frame}
+
+\begin{frame}
+  \frametitle{À retenir}
+  \begin{enumerate}
+    \item Taille en mémoire = nombre de poids \x{} bits par poids.
+    \item Élagage de poids : des zéros, mais aucun gain sur la carte sans moteur adapté.
+    \item Élagage de filtres : gain réel, à comparer à un réseau étroit entraîné directement.
+    \item Quantification 8 bits : fichier et latence divisés par plus de 3, précision inchangée.
+    \item Distillation : 1 à 2 points pour un petit réseau, sans coût à l'inférence.
+  \end{enumerate}
+  \gap
+  \keypoint{Un gain se mesure sur la cible, à précision tenue, et se répète sur plusieurs graines.}
+\end{frame}
+
+\end{document}
