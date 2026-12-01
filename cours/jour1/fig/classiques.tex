@@ -1,0 +1,17 @@
+% Augmentations classiques sur une photo (fig/photos/aug_*.jpg, produites par scripts/augmentations.py)
+\begin{tikzpicture}[x=1mm, y=1mm, img/.style={inner sep=0pt, outer sep=0pt, draw=markdark, line width=0.3pt}]
+  \foreach \f/\t/\c [count=\i from 0] in {original/Image d'origine/,
+      recadrage/Recadrage/{RandomCrop},
+      symetrie/Symétrie/{RandomHorizontalFlip},
+      rotation/Rotation/{RandomRotation},
+      echelle/Changement d'échelle/{RandomResizedCrop},
+      jitter/{Luminosité, contraste}/{ColorJitter},
+      flou/Flou/{GaussianBlur},
+      effacement/Effacement/{RandomErasing}} {
+    \pgfmathsetmacro{\px}{36*mod(\i,4)}
+    \pgfmathsetmacro{\py}{-27.5*int(\i/4)}
+    \node[img] at (\px,\py) {\includegraphics[width=17.5mm]{fig/photos/aug_\f.jpg}};
+    \node[lbl, font=\scriptsize\bfseries] at (\px,\py-10.8) {\t};
+    \node[lbl, font=\tiny\ttfamily] at (\px,\py-13.6) {\c};
+  }
+\end{tikzpicture}
