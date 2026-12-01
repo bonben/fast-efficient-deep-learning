@@ -120,7 +120,7 @@ function dessine(){
   const pris=new Set(Object.values(E.membres).flat());
   document.getElementById("bilan").textContent=pris.size+" étudiants placés sur "+E.etudiants.length+". Restent : "+(E.etudiants.filter(e=>!pris.has(e)).join(", ")||"personne")+".";
   document.getElementById("t").innerHTML=E.postes.map(p=>{const m=E.membres[p]||[];
-    return "<tr><td>"+p+"</td>"+[0,1,2].map(i=>"<td><select data-p='"+p+"' data-i='"+i+"'><option value=''>"+(i<2?"étudiant "+(i+1):"(troisième)")+"</option>"+
+    return "<tr><td>"+p+"</td>"+[0,1].map(i=>"<td><select data-p='"+p+"' data-i='"+i+"'><option value=''>étudiant "+(i+1)+"</option>"+
       E.etudiants.filter(e=>!pris.has(e)||e===m[i]).map(e=>"<option"+(e===m[i]?" selected":"")+">"+e+"</option>").join("")+"</select></td>").join("")+
       "<td class='n"+(E.runs[p]?" ok":"")+"'>"+(E.runs[p]?E.runs[p]+" run"+(E.runs[p]>1?"s":""):"aucun run")+"</td></tr>"}).join("");
 }
@@ -297,7 +297,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.envoi({"erreur": "poste inconnu"}, code=400)
             with VERROU, base() as db:
                 db.execute("DELETE FROM membre WHERE groupe=?", (poste,))
-                for e in d.get("membres", [])[:3]:
+                for e in d.get("membres", [])[:2]:
                     if e in connus:
                         db.execute("INSERT OR REPLACE INTO membre VALUES(?,?)", (poste, e))
             return self.envoi(etat_groupes())
