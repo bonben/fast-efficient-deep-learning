@@ -1,12 +1,15 @@
-"""Train a ResNet on CIFAR-10, log everything to Weights & Biases, export the result to ONNX.
+"""Train a ResNet on CIFAR-10, send the run to the results page of the class, export it to ONNX.
 
-Example:
-    python3.11 main.py --group g1                                   (ResNet-8, widths 16-32-64)
-    python3.11 main.py --group g1 --blocks 2 2 2 --widths 64        (ResNet-14, widths 64-128-256)
-    python3.11 main.py --group g1 --blocks 2 2 2 --widths 64 --separable
+First run (the group and the class code are remembered afterwards):
+    python3.11 main.py --group g1 --code CLASS_CODE
 
-Every run stores its configuration, its curves, its code, its checkpoint and its ONNX
-file in the shared W&B project: the whole class (and the teacher) can read them.
+Then:
+    python3.11 main.py                                    (ResNet-8, widths 16-32-64)
+    python3.11 main.py --blocks 2 2 2 --widths 64         (ResNet-14, widths 64-128-256)
+    python3.11 main.py --blocks 2 2 2 --widths 64 --separable --note "separable, same recipe"
+
+Every run sends its configuration, its curves, its command line and its ONNX file to the
+results page: the whole class (and the teacher) can read them and start again from any run.
 """
 import argparse
 import os
@@ -16,11 +19,11 @@ import torch
 import torch.nn as nn
 import torch.optim as optim
 import torchinfo
-import wandb
 from torch.utils.data import DataLoader, default_collate
 from torchvision import datasets
 from torchvision.transforms import v2
 
+import suivi_client
 from export_onnx import export
 from resnet import add_model_args, build_model
 
@@ -44,8 +47,14 @@ def show_batch(images):
 
 
 def main(args):
-    run = wandb.init(project=args.project, entity=args.entity, group=args.group, config=args)
-    run.log_code(os.path.dirname(os.path.abspath(__file__)))  # the .py files of this run
+    # The architecture is defined in resnet.py, from --blocks, --widths, --groups and --separable.
+    model = build_model(args)
+    summary = torchinfo.summary(model, input_size=(1, 3, 32, 32), verbose=0)
+    print(f"{summary.total_params:,} parameters, {summary.total_mult_adds:,} mult-adds per image")
+
+    if args.export_only:  # look at the architecture in Netron without training
+        export(model, "architecture.onnx")
+        return
 
     # Training images are augmented, test images are not.
     train_tf = v2.Compose([
@@ -61,24 +70,15 @@ def main(args):
     data_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "datasets")
     train_data = datasets.CIFAR10(data_path, train=True, download=True, transform=train_tf)
     test_data = datasets.CIFAR10(data_path, train=False, download=True, transform=test_tf)
-
-    # The architecture is defined in resnet.py, from --blocks, --widths, --groups and --separable.
-    model = build_model(args)
-    run.config.update(model.config, allow_val_change=True)  # widths as actually built, one per stage
-    run.config["depth"] = 2 * sum(model.config["blocks"]) + 2
-
-    summary = torchinfo.summary(model, input_size=(1, 3, 32, 32), verbose=0)
-    run.config["total_params"] = summary.total_params
-    run.config["mult_adds"] = summary.total_mult_adds
-    print(f"{summary.total_params:,} parameters, {summary.total_mult_adds:,} mult-adds per image")
-
-    if args.export_only:  # look at the architecture in Netron without training
-        export(model, "architecture.onnx")
-        return
-
     train_loader = DataLoader(train_data, batch_size=args.batch_size, shuffle=True, num_workers=args.workers,
                               collate_fn=mixup_collate_fn if args.mixup else default_collate)
     test_loader = DataLoader(test_data, batch_size=500, shuffle=False, num_workers=args.workers)
+
+    group, code = suivi_client.identity(args.group, args.code)
+    config = dict(model.config, epochs=args.epochs, batch_size=args.batch_size, learning_rate=args.learning_rate,
+                  momentum=args.momentum, weight_decay=args.weight_decay, mixup=args.mixup)
+    run = suivi_client.Run(group, code, config, summary.total_params, summary.total_mult_adds, args.note)
+
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model = model.to(device)
     criterion = nn.CrossEntropyLoss()
@@ -88,7 +88,7 @@ def main(args):
 
     for epoch in range(args.epochs):
         model.train()
-        train_loss = 0.0
+        train_loss, train_correct, train_total = 0.0, 0, 0
         for i, (images, labels) in enumerate(train_loader):
             if args.show_batch and i == 0:
                 show_batch(images)
@@ -99,7 +99,11 @@ def main(args):
             loss.backward()
             optimizer.step()
             train_loss += loss.item()
+            targets = labels.argmax(1) if labels.dim() > 1 else labels  # MixUp gives mixed labels
+            train_correct += (outputs.argmax(1) == targets).sum().item()
+            train_total += labels.size(0)
         train_loss /= len(train_loader)
+        lr = optimizer.param_groups[0]["lr"]
         scheduler.step()
 
         model.eval()
@@ -113,33 +117,25 @@ def main(args):
                 total += labels.size(0)
         test_loss /= len(test_loader)
         accuracy = correct / total
-        wandb.log({
-            "epoch": epoch,
-            "train_loss": train_loss,
-            "test_loss": test_loss,
-            "test_accuracy": accuracy,
-            "lr": optimizer.param_groups[0]["lr"],
-        })
-        print(f"Epoch: {epoch}, Test Accuracy: {accuracy:.4f}")
+        run.epoch(epoch, train_loss=train_loss, test_loss=test_loss, train_accuracy=train_correct / train_total,
+                  test_accuracy=accuracy, lr=lr)
+        print(f"Epoch: {epoch}, Train Loss: {train_loss:.3f}, Test Loss: {test_loss:.3f}, Test Accuracy: {accuracy:.4f}")
 
     # The result of a run is the accuracy of the LAST epoch, not the best one.
-    run.summary["final_accuracy"] = accuracy
-
     checkpoint = os.path.join(args.chkpt_path, run.id + ".pt")
     onnx_file = os.path.join(args.chkpt_path, run.id + ".onnx")
     torch.save({"config": model.config, "state_dict": model.state_dict()}, checkpoint)
     export(model, onnx_file)
-    artifact = wandb.Artifact(f"model-{run.id}", type="model")
-    artifact.add_file(checkpoint)
-    artifact.add_file(onnx_file)
-    run.log_artifact(artifact)
-    print(f"Saved {checkpoint} and {onnx_file}. Submit with:\n"
-          f"  python3.11 submit.py {onnx_file} --group {args.group} --code CLASS_CODE")
+    run.finish(accuracy, onnx_file)
+    print(f"Saved {checkpoint} and {onnx_file}. Measure it on the Raspberry Pi with:\n"
+          f"  python3.11 submit.py {onnx_file}")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(formatter_class=argparse.ArgumentDefaultsHelpFormatter)
-    parser.add_argument("--group", type=str, required=True, help="Your group name (same as on the leaderboard)")
+    parser.add_argument("--group", type=str, help="Your group name (asked once, then remembered)")
+    parser.add_argument("--code", type=str, help="Class code given by the teacher (asked once, then remembered)")
+    parser.add_argument("--note", type=str, default="", help="What this run tests, shown on the results page")
     parser.add_argument("-b", "--batch_size", type=int, default=128, help="Batch size")
     parser.add_argument("-e", "--epochs", type=int, default=30, help="Number of training epochs")
     parser.add_argument("-lr", "--learning_rate", type=float, default=0.1, help="Learning rate")
@@ -151,6 +147,4 @@ if __name__ == "__main__":
     parser.add_argument("--show_batch", action="store_true", help="Display the first training batch and stop")
     parser.add_argument("--export_only", action="store_true", help="Write architecture.onnx and stop")
     parser.add_argument("--chkpt_path", type=str, default="./", help="Where checkpoints and ONNX files are written")
-    parser.add_argument("--project", type=str, default="cifar10-2026", help="W&B project")
-    parser.add_argument("--entity", type=str, default="enseirb-see", help="W&B team")
     main(parser.parse_args())

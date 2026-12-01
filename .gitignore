@@ -1,0 +1,8 @@
+.effdl.json
+runs/
+__pycache__/
+datasets/
+*.pt
+*.onnx
+*.onnx.data
+wandb/

@@ -61,6 +61,11 @@ def main():
     p.add_argument("--server", default=os.environ.get("EFFDL_SERVER", DEFAULT_SERVER), help="benchmark address")
     p.add_argument("--no-wait", action="store_true", help="do not wait for the measurement")
     args = p.parse_args()
+    saved = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".effdl.json")  # written by main.py
+    if (not args.group or not args.code) and os.path.isfile(saved):
+        with open(saved) as f:
+            identity = json.load(f)
+        args.group, args.code = args.group or identity.get("group"), args.code or identity.get("code")
     if not args.group or not args.code:
         sys.exit("give --group and --code (or set EFFDL_GROUP and EFFDL_CODE)")
     server = args.server.rstrip("/")

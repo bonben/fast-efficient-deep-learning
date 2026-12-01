@@ -69,19 +69,19 @@
   \end{comparetable}
 \end{frame}
 
-\begin{frame}[fragile]
-  \frametitle{Compte Weights \& Biases}
-  \begin{labbox}{Un compte par groupe, un projet commun à la classe}
-    \begin{enumerate}
-      \item Créer un compte gratuit : \url{https://wandb.ai/site}
-      \item Rejoindre l'équipe de la classe avec le lien d'invitation donné en séance.
-      \item Installer et connecter le poste, avec la clé affichée sur \url{https://wandb.ai/authorize} :
-    \end{enumerate}
-\begin{lstlisting}[style=sh]
-python3.11 -m pip install --user torchinfo wandb onnx
-python3.11 -m wandb login
-\end{lstlisting}
-  \end{labbox}
+\begin{frame}
+  \frametitle{Page du cours}
+  \begin{figtext}[0.3][c]
+    \includegraphics[width=\linewidth]{fig/qr.pdf}
+  \nextcol
+    \lead{\url{https://roustam.tail998fff.ts.net:10000}}
+    \begin{comparetable}[\small]{l L}
+      \rowhead{Cours} & les supports projetés \\ \rowrule
+      \rowhead{Quiz} & les questions posées pendant le cours \\ \rowrule
+      \rowhead{Résultats} & tous les entraînements de la classe : courbes, architectures, commandes \\ \rowrule
+      \rowhead{Dépôt ONNX} & mesure sur la Raspberry Pi 5 et classement \\
+    \end{comparetable}
+  \end{figtext}
 \end{frame}
 
 \begin{frame}[fragile]
@@ -90,13 +90,14 @@ python3.11 -m wandb login
 \begin{lstlisting}[style=sh]
 git clone https://github.com/bonben/fast-efficient-deep-learning.git
 cd fast-efficient-deep-learning
-python3.11 main.py --group GROUPE
+python3.11 -m pip install --user torchinfo onnx
+python3.11 main.py --group GROUPE --code CODE
 \end{lstlisting}
   \end{labbox}
   \begin{itemize}
-    \item \texttt{python3.11}, pas \texttt{python3} : le Python par défaut des postes a un PyTorch trop ancien.
-    \item \texttt{GROUPE} : le nom de votre groupe, le même toute la semaine.
-    \item Sans autre argument : un ResNet-8, 30 époques de 3 s environ. Le run apparaît dans le projet W\&B de la classe.
+    \item \texttt{python3.11}, pas \texttt{python3} (PyTorch trop ancien).
+    \item Nom du groupe et code de la classe sont retenus : ensuite, \texttt{python3.11 main.py} suffit.
+    \item Sans autre argument : un ResNet-8, 30 époques de 3 s environ. Il apparaît sur la page Résultats.
   \end{itemize}
 \end{frame}
 
@@ -754,9 +755,9 @@ for epoch in range(epochs):
     \texttt{-{}-separable} & non & convolutions séparables dans les blocs (factorisation) \\
   \end{comparetable}
 \begin{lstlisting}[style=sh]
-python3.11 main.py --group GROUPE                             # ResNet-8
-python3.11 main.py --group GROUPE --blocks 2 2 2 --widths 64  # ResNet-14
-python3.11 main.py --group GROUPE --blocks 2 2 2 2 --widths 64 --export_only
+python3.11 main.py                             # ResNet-8
+python3.11 main.py --blocks 2 2 2 --widths 64  # ResNet-14
+python3.11 main.py --blocks 2 2 2 2 --widths 64 --export_only
 \end{lstlisting}
   \aside{\texttt{-{}-export\_only} : paramètres, MAC et \texttt{architecture.onnx}, sans entraîner.}
 \end{frame}
@@ -827,7 +828,7 @@ python3.11 main.py --group GROUPE --blocks 2 2 2 2 --widths 64 --export_only
     \rowhead{Ensuite} & Fin du travail commun. Chaque groupe choisit une technique différente à approfondir. \\
   \end{comparetable}
   \gap
-  \aside{La présentation s'appuie sur le tableau des runs de la classe : pas de diapositives à préparer.}
+  \aside{La présentation s'appuie sur la page Résultats : pas de diapositives à préparer.}
 \end{frame}
 
 \begin{frame}
@@ -874,21 +875,20 @@ python3.11 main.py --group GROUPE --blocks 2 2 2 2 --widths 64 --export_only
 
 \begin{frame}
   \frametitle{Travail partagé}
-  Chaque entraînement est enregistré dans le projet Weights \& Biases de la classe.
   \begin{twocols}
-    \begin{infobox}{Enregistré automatiquement par \texttt{main.py}}
+    \begin{infobox}{Envoyé à la page Résultats}
       \begin{itemize}
-        \item configuration, paramètres, MAC
-        \item courbes, précision finale
-        \item code, poids, fichier ONNX
+        \item architecture, hyperparamètres, paramètres, MAC
+        \item courbes de perte et de précision, époque par époque
+        \item ligne de commande, fichier ONNX
       \end{itemize}
     \end{infobox}
   \nextcol
     \begin{infobox}{Usage}
       \begin{itemize}
-        \item Le tableau des runs est le cahier d'expériences commun
-        \item Tri par \texttt{total\_params} et \texttt{final\_accuracy}
-        \item Un run d'un autre groupe se reprend tel quel
+        \item C'est le cahier d'expériences commun
+        \item Tout entraînement se reprend tel quel
+        \item \texttt{-{}-note "..."} : ce que l'expérience teste
       \end{itemize}
     \end{infobox}
   \end{twocols}
@@ -1070,12 +1070,12 @@ torch.onnx.export(
   \frametitle{TP : premier modèle sur la carte}
   \begin{labbox}{Déposer le modèle entraîné ce matin}
 \begin{lstlisting}[style=sh]
-python3.11 submit.py RUN.onnx --group GROUPE --code CODE
+python3.11 submit.py RUN.onnx
 \end{lstlisting}
   \end{labbox}
   \begin{enumerate}
     \item Ouvrir \texttt{RUN.onnx} dans Netron : compter les opérateurs, chercher les BatchNorm.
-    \item Déposer le fichier. Le code de la classe est donné en séance.
+    \item Déposer le fichier (groupe et code sont déjà retenus).
     \item Lire le résultat : \url{https://roustam.tail998fff.ts.net:8443}
     \item La précision est-elle celle de PyTorch ? La latence est-elle proche de 1,2 ms ?
   \end{enumerate}
@@ -1264,7 +1264,7 @@ nn.Conv2d(c_in, c_out, 1, bias=False)
       \item Choisir une famille d'architectures. Calculer paramètres et MAC avant de lancer.
       \item Entraîner 30 époques, déposer chaque modèle prometteur sur le banc.
       \item Factoriser : \texttt{-{}-groups}, \texttt{-{}-separable}.
-      \item Noter la conclusion de chaque expérience dans les notes du run.
+      \item Décrire chaque expérience avec \texttt{-{}-note}.
     \end{enumerate}
   \end{labbox}
   \begin{itemize}

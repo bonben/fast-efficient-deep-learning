@@ -1,0 +1,11 @@
+[Unit]
+Description=EFFDL : page du cours et suivi des entraînements, port local 8796
+
+[Service]
+WorkingDirectory=%h/Projects/fast_efficient_deep_learning/suivi
+ExecStart=/usr/bin/python3 %h/Projects/fast_efficient_deep_learning/suivi/serveur.py 8796
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target

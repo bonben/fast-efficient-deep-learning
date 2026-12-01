@@ -8,23 +8,30 @@ On the machines of the room, use `python3.11` (the default Python has an older P
 
 Install the missing libraries in your home directory:
 ```bash
-python3.11 -m pip install --user torchinfo wandb onnx
+python3.11 -m pip install --user torchinfo onnx
 ```
 
-Weights & Biases (W&B) tracks the experiments of the whole class. One account per group is enough:
-
-1. Sign up on https://wandb.ai/site (free).
-2. Join the team of the class with the invitation link given by the teacher.
-3. Log in from the terminal, with the API key shown on https://wandb.ai/authorize:
-   ```bash
-   python3.11 -m wandb login
-   ```
-
-Launch a first training (a small ResNet-8, 30 epochs, about 3 seconds per epoch on the RTX 3060 of the room):
+Launch a first training (a small ResNet-8, 30 epochs, about 3 seconds per epoch on the RTX 3060 of the room),
+with the name of your group and the class code given by the teacher:
 ```bash
-python3.11 main.py --group YOUR_GROUP
+python3.11 main.py --group YOUR_GROUP --code CLASS_CODE
 ```
-`YOUR_GROUP` is the name of your group; keep the same one all week, it is also your name on the leaderboard.
+Both are remembered (in `.effdl.json`): afterwards, `python3.11 main.py` is enough. Keep the same group name all
+week, it is also your name on the leaderboard.
+
+### Page of the course
+
+https://roustam.tail998fff.ts.net:10000 gives the slides, the quiz, the results of the class and the ONNX benchmark.
+
+### Shared work
+
+Every run sends its architecture, its hyperparameters, its loss and accuracy curves, its command line and its
+ONNX file to the **results page**. No account is needed. The page shows all the runs of the class: hover a point
+to see a run, copy its command line to start again from it. It is the shared lab notebook of the class, and the
+teacher uses it during the course. Describe what a run tests with `--note "..."`.
+The result of a run is the accuracy of its **last** epoch.
+
+Each run is also written to `runs/RUN_ID.json`; if the results server cannot be reached, the training goes on.
 
 ### Architecture
 
@@ -40,21 +47,14 @@ python3.11 main.py --group YOUR_GROUP
 The first stage works at 32x32, every following stage divides the resolution by 2.
 
 ```bash
-python3.11 main.py --group YOUR_GROUP                                   # ResNet-8, widths 16-32-64
-python3.11 main.py --group YOUR_GROUP --blocks 2 2 2 --widths 64        # ResNet-14, widths 64-128-256
-python3.11 main.py --group YOUR_GROUP --blocks 2 2 2 2 --widths 64      # ResNet-18
-python3.11 main.py --group YOUR_GROUP --blocks 1 2 1 --widths 24 40 96  # any combination
-python3.11 main.py --group YOUR_GROUP --blocks 2 2 2 --widths 64 --groups 4
-python3.11 main.py --group YOUR_GROUP --blocks 2 2 2 --widths 64 --separable
+python3.11 main.py                                   # ResNet-8, widths 16-32-64
+python3.11 main.py --blocks 2 2 2 --widths 64        # ResNet-14, widths 64-128-256
+python3.11 main.py --blocks 2 2 2 2 --widths 64      # ResNet-18
+python3.11 main.py --blocks 1 2 1 --widths 24 40 96  # any combination
+python3.11 main.py --blocks 2 2 2 --widths 64 --groups 4
+python3.11 main.py --blocks 2 2 2 --widths 64 --separable
 ```
 `--export_only` prints the number of parameters and writes `architecture.onnx` without training.
-
-### Shared work
-
-Every run stores its configuration, its curves, its code, its checkpoint (`RUN_ID.pt`) and its ONNX file
-(`RUN_ID.onnx`) in the W&B project of the class. The table of runs is the shared lab notebook of the class:
-anyone can read, sort and reuse the runs of the other groups, and the teacher uses them during the course.
-The result of a run is the accuracy of its **last** epoch (`final_accuracy`).
 
 The slides of the course are in `cours/`.
 
@@ -93,7 +93,7 @@ Visualize the input images (`--show_batch`) after applying Cutmix to verify your
 ## EXP
 
 The goal of the class (as a team) is to find the best tradeoff #params vs accuracy on CIFAR-10 dataset.
-You will launch experiments during the night. Organize yourselves to explore different hyperparameters (learning rate, batch size, weight decay, model depth/width, data augmentation techniques, etc.). And monitor with Weights & Biases.
+You will launch experiments during the night. Organize yourselves to explore different hyperparameters (learning rate, batch size, weight decay, model depth/width, data augmentation techniques, etc.). And monitor them on the results page.
 
 The whole class receives **one unique grade**, determined by the **best model** on the leaderboard.
 
@@ -137,9 +137,9 @@ in a queue.
    python3.11 export_onnx.py YOUR_RUN_ID.pt -o my-model.onnx
    ```
 
-2. Submit it, with the class code given by the teacher:
+2. Submit it (your group and the class code are those remembered by `main.py`):
    ```bash
-   python3.11 submit.py RUN_ID.onnx --group YOUR_GROUP --code CLASS_CODE
+   python3.11 submit.py RUN_ID.onnx
    ```
    You can also upload the file from the leaderboard web page (address below).
 

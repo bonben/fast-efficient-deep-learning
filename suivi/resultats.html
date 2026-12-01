@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Résultats de la classe</title>
+<style>
+/* Nuage de points à gauche, fiche de l'entraînement survolé à droite (empilés sur téléphone), tableau dessous. Palette Paired. */
+:root {
+  --bg: #fbfcfd; --panel: #ffffff; --fg: #17222b; --muted: #5d6b76; --rule: #dfe5ea; --grid: #eef2f5;
+  --p1: rgb(31,120,180); --p2: rgb(166,206,227); --p3: rgb(51,160,44); --p4: rgb(178,223,138);
+  --p5: rgb(227,26,28); --p6: rgb(251,154,153); --p7: rgb(255,127,0); --p8: rgb(253,191,111);
+  --p9: rgb(106,61,154); --p10: rgb(202,178,214); --p11: rgb(177,89,40); --p12: rgb(255,255,153);
+  --sans: "Segoe UI", system-ui, sans-serif; --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--sans); font-size: 15px; }
+.wrap { padding: 20px 16px 32px; max-width: 1500px; margin: 0 auto; }
+header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 28px; margin-bottom: 14px; }
+h1 { font-size: 1.6rem; font-weight: 600; margin: 0; }
+header a { color: var(--p1); font-size: .95rem; }
+.stats { display: flex; flex-wrap: wrap; gap: 6px 22px; color: var(--muted); font-size: .95rem; }
+.stats b { color: var(--fg); font-weight: 600; font-variant-numeric: tabular-nums; }
+.main { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+@media (max-width: 900px) { .main { grid-template-columns: minmax(0, 1fr); } }
+.card { background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; padding: 14px 16px; min-width: 0; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: .88rem; color: var(--muted); margin: 0 0 6px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend .g { cursor: pointer; user-select: none; }
+.legend .g.off { opacity: .35; }
+.dot { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
+.ring { width: 11px; height: 11px; border-radius: 50%; display: inline-block; border: 2px solid var(--muted); }
+.dash { width: 18px; height: 0; border-top: 2px dashed var(--muted); display: inline-block; }
+#chart svg { width: 100%; height: auto; display: block; }
+#chart text { fill: var(--muted); font-family: var(--sans); font-size: 12px; }
+.zoom { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: .85rem; color: var(--muted); margin-top: 6px; }
+button, select { font: inherit; color: var(--fg); background: var(--grid); border: 1px solid var(--rule); border-radius: 4px; padding: 3px 10px; cursor: pointer; }
+.hint { color: var(--muted); font-size: .85rem; margin-top: 4px; }
+#detail h2 { margin: 0; font-size: 1.25rem; font-family: var(--mono); font-weight: 500; word-break: break-all; }
+.big { display: flex; flex-wrap: wrap; gap: 6px 26px; margin: 8px 0 4px; }
+.big div { display: flex; flex-direction: column; }
+.big .v { font-size: 1.5rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.big .l { font-size: .78rem; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+.sec { font-size: .78rem; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; margin: 14px 0 6px; }
+#arch { overflow-x: auto; } #arch svg { display: block; } #arch text { font-family: var(--sans); }
+.hp { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px 14px; font-size: .9rem; }
+.hp div { display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--grid); padding: 2px 0; }
+.hp .k { color: var(--muted); } .hp .v { font-family: var(--mono); font-size: .85rem; text-align: right; }
+.hp .diff { color: var(--p5); font-weight: 500; }
+.note { font-size: .9rem; color: var(--muted); margin-top: 6px; }
+.curves { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+@media (max-width: 520px) { .curves { grid-template-columns: 1fr; } }
+.curves svg { width: 100%; height: auto; display: block; }
+.curves text { fill: var(--muted); font-family: var(--sans); font-size: 11px; }
+.code { font-family: var(--mono); font-size: .8rem; background: var(--grid); padding: 6px 8px; border-radius: 4px; overflow-x: auto; white-space: pre; }
+table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+th, td { text-align: right; padding: 4px 8px; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+th { color: var(--muted); font-weight: 500; cursor: pointer; user-select: none; position: sticky; top: 0; background: var(--panel); }
+th:nth-child(-n+3), td:nth-child(-n+3) { text-align: left; }
+td.m { font-family: var(--mono); font-size: .82rem; }
+tbody tr { cursor: pointer; } tbody tr:hover, tbody tr.sel { background: var(--grid); }
+.tw { overflow-x: auto; margin-top: 20px; }
+.ok { color: var(--p3); font-weight: 600; }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Résultats de la classe</h1>
+    <div class="stats" id="stats"></div>
+    <a href="./">Page du cours</a>
+  </header>
+  <div class="main">
+    <section class="card">
+      <div class="legend" id="legend"></div>
+      <div id="chart"></div>
+      <div class="zoom">
+        <select id="axe"><option value="params">abscisse : paramètres</option><option value="mac">abscisse : MAC</option></select>
+        <button type="button" id="zSeuil">Autour de 90 %</button><button type="button" id="zFull">Vue complète</button>
+        <span>molette : zoom · glisser : déplacer</span>
+      </div>
+      <div class="hint">Un point par entraînement, à la précision de test de sa dernière époque. Survoler un point ou une ligne du tableau pour voir l'entraînement ; cliquer pour le garder affiché. Cliquer sur un groupe de la légende pour le masquer.</div>
+    </section>
+    <section class="card" id="detail"><div class="note">Aucun entraînement pour l'instant.</div></section>
+  </div>
+  <div class="card tw"><table><thead id="thead"></thead><tbody id="tbody"></tbody></table></div>
+</div>
+
+<script>
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const PAL = ["--p1", "--p7", "--p3", "--p5", "--p9", "--p11", "--p2", "--p8", "--p4", "--p6", "--p10"];
+const DEF = { epochs: 30, batch_size: 128, learning_rate: 0.1, momentum: 0.9, weight_decay: 0.0005, mixup: false };
+const fmt = n => n == null ? "?" : n.toLocaleString("fr-FR");
+const pct = a => a == null ? "?" : a.toFixed(2).replace(".", ",") + " %";
+const court = n => n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 1 : 2).replace(".", ",") + " M" : n >= 1e3 ? (n / 1e3).toFixed(n >= 1e5 ? 0 : 1).replace(".", ",") + " k" : String(n);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+function dur(s) {
+  if (s == null) return "?";
+  if (s < 60) return Math.round(s) + " s";
+  const m = s / 60; if (m < 90) return (m < 10 ? m.toFixed(1).replace(".", ",") : Math.round(m)) + " min";
+  return (m / 60).toFixed(1).replace(".", ",") + " h";
+}
+let RUNS = [], NOW = 0, groups = [], off = new Set(), axe = "params";
+let pinned = null, hovered = null, zoomed = false, tri = { k: "debut", d: -1 };
+const byId = id => RUNS.find(r => r.id === id) || null;
+const color = r => css(PAL[groups.indexOf(r.groupe) % PAL.length]);
+const visibles = () => RUNS.filter(r => !off.has(r.groupe) && r.acc != null && r[axe] > 0);
+const nomArch = r => { const c = r.config, b = c.blocks || []; return "ResNet-" + (2 * b.reduce((a, x) => a + x, 0) + 2); };
+const archTxt = r => { const c = r.config; return (c.blocks || []).join(" ") + " / " + (c.widths || []).join(" ") + (c.groups > 1 ? " / g" + c.groups : "") + (c.separable ? " / sép." : ""); };
+
+function prepare(d) {
+  NOW = d.maintenant;
+  RUNS = d.runs.map(r => {
+    const h = r.hist, last = h.length ? h[h.length - 1] : null;
+    r.done = r.fin != null;
+    r.acc = r.final != null ? 100 * r.final : (last ? 100 * last[4] : null);
+    r.ep = h.length;
+    r.sec = last ? last[5] : null;
+    r.arret = !r.done && NOW - r.maj > 600;   // plus de nouvelles depuis 10 minutes
+    return r;
+  });
+  groups = [...new Set(RUNS.map(r => r.groupe))].sort((a, b) => a.localeCompare(b, "fr"));
+}
+function best() {
+  const ok = RUNS.filter(r => r.done && r.acc >= 90 && r.params > 0).sort((a, b) => a.params - b.params);
+  return ok[0] || null;
+}
+function renderStats() {
+  const b = best(), run = RUNS.filter(r => !r.done && !r.arret).length;
+  document.getElementById("stats").innerHTML =
+    `<span><b>${RUNS.length}</b> entraînements</span><span><b>${groups.length}</b> groupes</span>` +
+    (run ? `<span><b>${run}</b> en cours</span>` : "") +
+    (b ? `<span>plus petit réseau à 90 % : <b>${fmt(b.params)}</b> paramètres, <b>${pct(b.acc)}</b> (${esc(b.groupe)})</span>` : `<span>aucun réseau à 90 % pour l'instant</span>`);
+  document.getElementById("legend").innerHTML =
+    groups.map(g => `<span class="g${off.has(g) ? " off" : ""}" data-g="${esc(g)}"><i class="dot" style="background:${css(PAL[groups.indexOf(g) % PAL.length])}"></i>${esc(g)}</span>`).join("") +
+    `<span><i class="ring"></i>en cours</span><span><i class="dash"></i>seuil 90 %</span>`;
+}
+document.getElementById("legend").addEventListener("click", ev => {
+  const g = ev.target.closest(".g"); if (!g) return;
+  off.has(g.dataset.g) ? off.delete(g.dataset.g) : off.add(g.dataset.g);
+  renderAll();
+});
+
+// --- nuage de points
+const W = 760, H = 480, M = { l: 56, r: 16, t: 14, b: 46 };
+let view = { x0: 4, x1: 7, y0: 0, y1: 100 };
+function fullView() {
+  const p = visibles(); if (!p.length) return { x0: 4, x1: 7, y0: 0, y1: 100 };
+  const lx = p.map(r => Math.log10(r[axe])), ac = p.map(r => r.acc);
+  let x0 = Math.min(...lx), x1 = Math.max(...lx), y0 = Math.min(...ac, 88), y1 = Math.max(...ac, 91);
+  const mx = Math.max(0.08, (x1 - x0) * 0.06), my = (y1 - y0) * 0.06;
+  return { x0: x0 - mx, x1: x1 + mx, y0: Math.max(0, Math.floor(y0 - my)), y1: Math.min(100, Math.ceil(y1 + my)) };
+}
+const X = p => M.l + (Math.log10(p) - view.x0) / (view.x1 - view.x0) * (W - M.l - M.r);
+const Y = a => M.t + (view.y1 - a) / (view.y1 - view.y0) * (H - M.t - M.b);
+const inside = (x, y) => x >= M.l - 1 && x <= W - M.r + 1 && y >= M.t - 1 && y <= H - M.b + 1;
+const NS = "http://www.w3.org/2000/svg";
+const el = (t, a = {}, txt) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); if (txt != null) e.textContent = txt; return e; };
+const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Précision en fonction de la taille du réseau" });
+svg.style.touchAction = "none";
+document.getElementById("chart").appendChild(svg);
+function ticksLog() {
+  const c = []; for (let e = 2; e <= 10; e++) [1, 2, 5].forEach(m => c.push(m * 10 ** e));
+  const t = c.filter(p => Math.log10(p) >= view.x0 && Math.log10(p) <= view.x1);
+  const step = Math.max(1, Math.ceil(t.length / 8)); return t.filter((_, i) => i % step === 0);
+}
+function ticksLin() {
+  const span = view.y1 - view.y0, st = span > 60 ? 20 : span > 30 ? 10 : span > 12 ? 4 : span > 6 ? 2 : span > 3 ? 1 : 0.5;
+  const t = []; for (let a = Math.ceil(view.y0 / st) * st; a <= view.y1 + 1e-9; a += st) t.push(+a.toFixed(2)); return t;
+}
+function drawChart() {
+  svg.replaceChildren();
+  const grid = css("--grid"), muted = css("--muted"), fg = css("--fg"), panel = css("--panel");
+  ticksLin().forEach(a => {
+    svg.append(el("line", { x1: M.l, x2: W - M.r, y1: Y(a), y2: Y(a), stroke: grid }));
+    svg.append(el("text", { x: M.l - 8, y: Y(a) + 4, "text-anchor": "end" }, String(a).replace(".", ",") + " %"));
+  });
+  ticksLog().forEach(p => {
+    svg.append(el("line", { x1: X(p), x2: X(p), y1: M.t, y2: H - M.b, stroke: grid }));
+    svg.append(el("text", { x: X(p), y: H - M.b + 18, "text-anchor": "middle" }, court(p)));
+  });
+  svg.append(el("text", { x: (M.l + W - M.r) / 2, y: H - 6, "text-anchor": "middle" }, (axe === "params" ? "paramètres" : "MAC par image") + " (échelle log)"));
+  svg.append(el("text", { x: 14, y: (M.t + H - M.b) / 2, "text-anchor": "middle", transform: `rotate(-90 14 ${(M.t + H - M.b) / 2})` }, "précision de test"));
+  if (90 > view.y0 && 90 < view.y1)
+    svg.append(el("line", { x1: M.l, x2: W - M.r, y1: Y(90), y2: Y(90), stroke: muted, "stroke-width": 1.5, "stroke-dasharray": "6 4" }));
+  const sel = r => r === pinned || r === hovered;
+  [...visibles()].sort((a, b) => sel(a) - sel(b)).forEach(r => {
+    const x = X(r[axe]), y = Y(r.acc); if (!inside(x, y)) return;
+    const c = color(r), s = sel(r);
+    svg.append(el("circle", { cx: x, cy: y, r: s ? 8 : 5.5, fill: r.done ? c : panel, "fill-opacity": r.done ? (s ? 1 : .8) : 1,
+      stroke: r.done ? (s ? fg : "none") : c, "stroke-width": r.done ? 1.5 : 2.5, "stroke-opacity": r.arret ? .4 : 1 }));
+  });
+  const b = best();
+  if (b && !off.has(b.groupe)) {
+    const x = X(b[axe]), y = Y(b.acc);
+    if (inside(x, y)) svg.append(el("circle", { cx: x, cy: y, r: 11, fill: "none", stroke: fg, "stroke-width": 1.5 }));
+  }
+}
+function svgPoint(ev) { const b = svg.getBoundingClientRect(); return [(ev.clientX - b.left) / b.width * W, (ev.clientY - b.top) / b.height * H]; }
+function nearest(px, py) {
+  let bestR = null, d = 24 * 24;
+  visibles().forEach(r => { const x = X(r[axe]), y = Y(r.acc); if (!inside(x, y)) return; const dd = (x - px) ** 2 + (y - py) ** 2; if (dd < d) { d = dd; bestR = r; } });
+  return bestR;
+}
+const courant = () => hovered || pinned || best() || RUNS[RUNS.length - 1] || null;
+let drag = null, moved = false;
+svg.addEventListener("pointerdown", ev => { drag = { p: svgPoint(ev), v: { ...view } }; moved = false; svg.setPointerCapture(ev.pointerId); });
+svg.addEventListener("pointermove", ev => {
+  const [px, py] = svgPoint(ev);
+  if (drag) {
+    const dx = px - drag.p[0], dy = py - drag.p[1];
+    if (Math.abs(dx) + Math.abs(dy) > 3) moved = true;
+    if (moved) {
+      const kx = (drag.v.x1 - drag.v.x0) / (W - M.l - M.r), ky = (drag.v.y1 - drag.v.y0) / (H - M.t - M.b);
+      view = { x0: drag.v.x0 - dx * kx, x1: drag.v.x1 - dx * kx, y0: drag.v.y0 + dy * ky, y1: drag.v.y1 + dy * ky };
+      zoomed = true; drawChart(); return;
+    }
+  }
+  const r = nearest(px, py);
+  if (r !== hovered) { hovered = r; show(); drawChart(); }
+  svg.style.cursor = r ? "pointer" : (drag ? "grabbing" : "grab");
+});
+svg.addEventListener("pointerup", ev => {
+  if (drag && !moved) { const r = nearest(...svgPoint(ev)); pinned = (r && pinned !== r) ? r : null; show(); drawChart(); }
+  drag = null;
+});
+svg.addEventListener("pointerleave", () => { if (!drag && hovered) { hovered = null; show(); drawChart(); } });
+svg.addEventListener("wheel", ev => {
+  ev.preventDefault();
+  const [px, py] = svgPoint(ev), f = Math.exp(ev.deltaY * 0.0015);
+  const cx = view.x0 + (px - M.l) / (W - M.l - M.r) * (view.x1 - view.x0), cy = view.y1 - (py - M.t) / (H - M.t - M.b) * (view.y1 - view.y0);
+  view = { x0: cx - (cx - view.x0) * f, x1: cx + (view.x1 - cx) * f, y0: cy - (cy - view.y0) * f, y1: cy + (view.y1 - cy) * f };
+  zoomed = true; drawChart();
+}, { passive: false });
+svg.addEventListener("dblclick", () => { zoomed = false; view = fullView(); drawChart(); });
+document.getElementById("zFull").addEventListener("click", () => { zoomed = false; view = fullView(); drawChart(); });
+document.getElementById("zSeuil").addEventListener("click", () => { const f = fullView(); zoomed = true; view = { x0: f.x0, x1: f.x1, y0: 86, y1: 96 }; drawChart(); });
+document.getElementById("axe").addEventListener("change", ev => { axe = ev.target.value; zoomed = false; view = fullView(); drawChart(); });
+
+// --- fiche de l'entraînement
+function layers(c) {
+  // Reconstruit les couches comme resnet.py : première convolution, blocs, couche dense.
+  const B = c.blocks || [], Wd = c.widths || [], g = c.groups || 1, sep = !!c.separable;
+  if (!B.length || Wd.length !== B.length) return [];
+  let f = Wd[0], res = 32; const L = [{ t: "conv", cin: 3, cout: f, k: 3, s: 1, g: 1, res }];
+  const c3 = (a, b, s) => sep ? [{ t: "conv", cin: a, cout: a, k: 3, s, g: a, res }, { t: "conv", cin: a, cout: b, k: 1, s: 1, g: 1, res }]
+                              : [{ t: "conv", cin: a, cout: b, k: 3, s, g, res }];
+  B.forEach((n, i) => { for (let j = 0; j < n; j++) {
+    const s = (i > 0 && j === 0) ? 2 : 1; if (s === 2) res /= 2;
+    L.push(...c3(f, Wd[i], s), ...c3(Wd[i], Wd[i], 1));
+    if (s !== 1 || f !== Wd[i]) L.push({ t: "conv", cin: f, cout: Wd[i], k: 1, s, g: 1, res, sc: true });
+    f = Wd[i];
+  } });
+  L.push({ t: "fc", cin: f, cout: 10 }); return L;
+}
+function layersSVG(L) {
+  const maxC = Math.max(16, ...L.map(l => l.cout)), h0 = 96, bw = 9, gap = 3, cy = 12 + h0 / 2;
+  const hOf = c => 10 + (h0 - 10) * Math.sqrt(c / maxC);
+  let x = 4; const pos = []; let prev = null; const grp = [];
+  L.forEach((l, i) => {
+    const res = l.t === "conv" ? l.res : "fc";
+    if (i > 0) x += res !== prev ? 14 : gap;
+    if (res !== prev) grp.push({ res, a: x, b: x + bw }); else grp[grp.length - 1].b = x + bw;
+    pos.push(x); x += bw; prev = res;
+  });
+  const Wt = Math.max(x + 22, 120), Ht = h0 + 56, s = el("svg", { width: Wt, height: Ht, viewBox: `0 0 ${Wt} ${Ht}` });
+  s.append(el("line", { x1: 4, x2: x, y1: cy, y2: cy, stroke: css("--rule"), "stroke-width": 2 }));
+  L.forEach((l, i) => {
+    let fill = css("--p1");
+    if (l.t === "fc") fill = css("--p8"); else if (l.g > 1 && l.g === l.cin) fill = css("--p2"); else if (l.g > 1) fill = css("--p10"); else if (l.k === 1) fill = css("--p4");
+    const t = el("rect", { x: pos[i], y: cy - hOf(l.cout) / 2, width: bw, height: hOf(l.cout), rx: 2, fill, stroke: l.s > 1 ? css("--fg") : "none", "stroke-width": l.s > 1 ? 1.5 : 0 });
+    t.append(el("title", {}, l.t === "fc" ? `dense ${l.cin} vers ${l.cout}` :
+      `conv ${l.k}×${l.k}${l.g > 1 ? (l.g === l.cin ? " depthwise" : ", " + l.g + " groupes") : ""}, ${l.cin} vers ${l.cout}, stride ${l.s}${l.sc ? " (raccourci)" : ""}`));
+    s.append(t);
+  });
+  grp.forEach(g => {
+    const mid = (g.a + g.b) / 2, n = L.filter(l => (l.t === "conv" ? l.res : "fc") === g.res);
+    s.append(el("path", { d: `M${g.a},${12 + h0 + 6} v4 H${g.b} v-4`, fill: "none", stroke: css("--muted") }));
+    const t = el("text", { x: mid, y: 12 + h0 + 24, "text-anchor": "middle", "font-size": 11 }, g.res === "fc" ? "dense" : `${g.res}×${g.res}`); t.style.fill = css("--fg"); s.append(t);
+    if (g.res !== "fc") { const t2 = el("text", { x: mid, y: 12 + h0 + 38, "text-anchor": "middle", "font-size": 10 }, `${Math.max(...n.map(l => l.cout))} f. maps`); t2.style.fill = css("--muted"); s.append(t2); }
+  });
+  return s;
+}
+function curveSVG(r, iTrain, iTest, opt) {
+  // opt : {titre, pct, seuil}. Trait plein : test. Tirets : entraînement.
+  const Wc = 300, Hc = 150, m = { l: 34, r: 8, t: 16, b: 20 }, h = r.hist, E = Math.max(r.config.epochs || 1, h.length);
+  const k = opt.pct ? 100 : 1, vals = h.flatMap(p => [p[iTrain], p[iTest]]).filter(v => v != null).map(v => v * k);
+  const s = el("svg", { viewBox: `0 0 ${Wc} ${Hc}` });
+  const tt = el("text", { x: m.l, y: 11, "font-weight": 600 }, opt.titre); tt.style.fill = css("--fg"); s.append(tt);
+  if (!vals.length) return s;
+  let lo = opt.pct ? Math.max(0, Math.min(70, ...vals)) : 0, hi = opt.pct ? Math.max(92, Math.ceil(Math.max(...vals))) : Math.max(...vals) * 1.05;
+  const cx = e => m.l + (e + 1) / E * (Wc - m.l - m.r), cy = v => m.t + (hi - Math.max(lo, Math.min(hi, v))) / (hi - lo) * (Hc - m.t - m.b);
+  const marks = opt.pct ? [lo, 80, 90].filter(v => v >= lo) : [0, hi / 2.1, hi / 1.05];
+  [...new Set(marks)].forEach(v => {
+    s.append(el("line", { x1: m.l, x2: Wc - m.r, y1: cy(v), y2: cy(v), stroke: opt.pct && v === 90 ? css("--p5") : css("--grid"), "stroke-dasharray": opt.pct && v === 90 ? "4 3" : "" }));
+    s.append(el("text", { x: m.l - 4, y: cy(v) + 4, "text-anchor": "end" }, opt.pct ? Math.round(v) : v.toFixed(1).replace(".", ",")));
+  });
+  s.append(el("text", { x: Wc - m.r, y: Hc - 4, "text-anchor": "end" }, `${E} époques`));
+  const path = i => h.filter(p => p[i] != null).map((p, j) => (j ? "L" : "M") + cx(p[0]).toFixed(1) + "," + cy(p[i] * k).toFixed(1)).join("");
+  const c = color(r);
+  s.append(el("path", { d: path(iTrain), fill: "none", stroke: c, "stroke-width": 1.5, "stroke-dasharray": "4 3", "stroke-opacity": .8 }));
+  s.append(el("path", { d: path(iTest), fill: "none", stroke: c, "stroke-width": 2 }));
+  const last = h[h.length - 1];
+  if (last[iTest] != null) s.append(el("circle", { cx: cx(last[0]), cy: cy(last[iTest] * k), r: 3.5, fill: c }));
+  return s;
+}
+let shown = null, shownEp = -1;
+function show() {
+  const r = courant(), d = document.getElementById("detail");
+  document.querySelectorAll("tbody tr").forEach(tr => tr.classList.toggle("sel", r && tr.dataset.id === r.id));
+  if (!r) { d.innerHTML = `<div class="note">Aucun entraînement pour l'instant.</div>`; return; }
+  if (shown === r.id && shownEp === r.ep + (r.done ? 1e6 : 0)) return;
+  shown = r.id; shownEp = r.ep + (r.done ? 1e6 : 0);
+  const c = r.config, b = best(), L = layers(c);
+  const etat = r.done ? "terminé" : r.arret ? `interrompu à l'époque ${r.ep}` : `en cours, époque ${r.ep} sur ${c.epochs}`;
+  const hp = [["époques", c.epochs, "epochs"], ["lot", c.batch_size, "batch_size"], ["pas d'apprentissage", c.learning_rate, "learning_rate"],
+    ["momentum", c.momentum, "momentum"], ["weight decay", c.weight_decay, "weight_decay"], ["mixup", c.mixup ? "oui" : "non", null],
+    ["blocs", (c.blocks || []).join(" "), null], ["largeurs", (c.widths || []).join(" "), null], ["groupes", c.groups, null], ["séparable", c.separable ? "oui" : "non", null]];
+  const diff = (key, v) => key && DEF[key] !== undefined && String(DEF[key]) !== String(v);
+  const last = r.hist[r.hist.length - 1];
+  d.innerHTML = `
+    <h2>${esc(r.groupe)} · ${r.id}</h2>
+    <div class="note">${nomArch(r)}${c.groups > 1 ? ", convolutions groupées" : ""}${c.separable ? ", convolutions séparables" : ""} · ${etat}${b && b.id === r.id ? ` · <span class="ok">plus petit réseau à 90 %</span>` : ""}${r.modifie ? " · code modifié" : ""}</div>
+    ${r.note ? `<div class="note">Note : ${esc(r.note)}</div>` : ""}
+    <div class="big">
+      <div><span class="v">${fmt(r.params)}</span><span class="l">paramètres</span></div>
+      <div><span class="v">${court(r.mac)}</span><span class="l">MAC par image</span></div>
+      <div><span class="v">${pct(r.acc)}</span><span class="l">précision de test${r.done ? "" : " (provisoire)"}</span></div>
+      <div><span class="v">${last && last[3] != null ? pct(100 * last[3]) : "?"}</span><span class="l">précision d'entraînement</span></div>
+      <div><span class="v">${dur(r.sec)}</span><span class="l">${esc(r.machine || "durée")}</span></div>
+    </div>
+    <div class="sec">Courbes <span style="text-transform:none;letter-spacing:0">(trait plein : test ; tirets : entraînement)</span></div>
+    <div class="curves"><div id="cAcc"></div><div id="cLoss"></div></div>
+    <div class="sec">Architecture <span style="text-transform:none;letter-spacing:0">(une barre par couche ; survoler pour le détail)</span></div>
+    <div id="arch"></div>
+    <div class="sec">Hyperparamètres <span style="text-transform:none;letter-spacing:0">(en rouge : différent du défaut)</span></div>
+    <div class="hp">${hp.map(([k, v, key]) => `<div><span class="k">${k}</span><span class="v${diff(key, v) ? " diff" : ""}">${esc(v)}</span></div>`).join("")}</div>
+    <div class="sec">Commande</div>
+    <div class="code">${esc(r.cmd)}</div>
+    <div class="note">${r.onnx ? `<a href="onnx/${r.id}.onnx">Fichier ONNX</a>` : "Pas encore de fichier ONNX"}${r.modifie ? ` · <a href="api/diff/${r.id}" target="_blank">modifications du code (git diff)</a>` : ""} · lancé le ${new Date(r.debut * 1000).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</div>`;
+  if (r.hist.length) {
+    document.getElementById("cAcc").append(curveSVG(r, 3, 4, { titre: "Précision (%)", pct: true }));
+    document.getElementById("cLoss").append(curveSVG(r, 1, 2, { titre: "Perte", pct: false }));
+  }
+  if (L.length) document.getElementById("arch").append(layersSVG(L));
+}
+
+// --- tableau
+const COLS = [["groupe", "Groupe", r => r.groupe], ["id", "Run", r => r.id], ["arch", "Blocs / largeurs", r => archTxt(r)],
+  ["params", "Paramètres", r => r.params], ["mac", "MAC", r => r.mac], ["epochs", "Époques", r => r.config.epochs || 0],
+  ["acc", "Précision", r => r.acc == null ? -1 : r.acc], ["etat", "État", r => r.done ? 2 : r.arret ? 0 : 1], ["debut", "Lancé", r => r.debut]];
+function renderTable() {
+  document.getElementById("thead").innerHTML = "<tr>" + COLS.map(([k, t]) => `<th data-k="${k}">${t}${tri.k === k ? (tri.d > 0 ? " ▲" : " ▼") : ""}</th>`).join("") + "</tr>";
+  const get = COLS.find(c => c[0] === tri.k)[2];
+  const rows = RUNS.filter(r => !off.has(r.groupe)).sort((a, b) => { const x = get(a), y = get(b); return (typeof x === "string" ? x.localeCompare(y, "fr") : x - y) * tri.d; });
+  document.getElementById("tbody").innerHTML = rows.map(r => `<tr data-id="${r.id}">
+    <td><i class="dot" style="background:${color(r)}"></i> ${esc(r.groupe)}</td><td class="m">${r.id}</td><td class="m">${esc(archTxt(r))}</td>
+    <td>${fmt(r.params)}</td><td>${court(r.mac)}</td><td>${r.ep}/${r.config.epochs || "?"}</td>
+    <td class="${r.done && r.acc >= 90 ? "ok" : ""}">${pct(r.acc)}</td><td>${r.done ? "terminé" : r.arret ? "interrompu" : "en cours"}</td>
+    <td>${new Date(r.debut * 1000).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</td></tr>`).join("");
+}
+document.getElementById("thead").addEventListener("click", ev => {
+  const th = ev.target.closest("th"); if (!th) return;
+  tri = { k: th.dataset.k, d: tri.k === th.dataset.k ? -tri.d : (["groupe", "id", "arch", "params", "mac"].includes(th.dataset.k) ? 1 : -1) };
+  renderTable(); show();
+});
+const tb = document.getElementById("tbody");
+tb.addEventListener("mouseover", ev => { const tr = ev.target.closest("tr"); if (!tr) return; const r = byId(tr.dataset.id); if (r !== hovered) { hovered = r; show(); drawChart(); } });
+tb.addEventListener("mouseleave", () => { if (hovered) { hovered = null; show(); drawChart(); } });
+tb.addEventListener("click", ev => { const tr = ev.target.closest("tr"); if (!tr) return; const r = byId(tr.dataset.id); pinned = pinned === r ? null : r; show(); drawChart(); window.scrollTo({ top: 0, behavior: "smooth" }); });
+
+function renderAll() { renderStats(); if (!zoomed) view = fullView(); drawChart(); renderTable(); show(); }
+async function charge() {
+  let d; try { d = await (await fetch("api/runs")).json(); } catch (e) { return; }
+  const pid = pinned && pinned.id, hid = hovered && hovered.id;
+  prepare(d); pinned = pid ? byId(pid) : null; hovered = hid ? byId(hid) : null;
+  renderAll();
+}
+charge(); setInterval(charge, 10000);
+</script>
+</html>
