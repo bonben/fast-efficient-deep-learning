@@ -266,9 +266,9 @@ python3.11 main.py --group GROUPE --code CODE
     \node[lbl] at (14,-5) {3 feature maps 32\x{}32};
     \foreach \l in {0,1} \foreach \c in {0,...,7} {\filt{44+\c*10.5}{3+\l*13}{6.5}{draw=hwdark, fill=hwlight, line width=0.5pt}}
     \node[lbl] at (85,-5) {16 filtres};
-    \foreach \k in {5,4,3,2,1,0} \draw[draw=black, fill=white, line width=0.6pt] (144+\k*2,\k*2) rectangle ++(24,24);
-    \draw[draw=markdark, fill=marklight, line width=1.2pt] (154,10) rectangle ++(3,3);
-    \node[lbl] at (160,-5) {16 feature maps 32\x{}32};
+    \foreach \k in {15,...,0} \draw[draw=black, fill=white, line width=0.5pt] (144+\k*1.1,-2+\k*1.1) rectangle ++(20,20);
+    \draw[draw=markdark, fill=marklight, line width=1.2pt] (152,6) rectangle ++(3,3);
+    \node[lbl] at (160,-7) {16 feature maps 32\x{}32};
     \draw[arr] (31,13) -- (41,13);
     \draw[arr] (131,13) -- (141,13);
   \end{tikzpicture}
