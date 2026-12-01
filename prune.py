@@ -51,16 +51,16 @@ def make_permanent(model):
 def prune_structured(model, amount):
     """A new, narrower network: in each block, the fraction `amount` of the filters of the first
     convolution is removed (smallest L1 norms), the weights of the remaining filters are copied."""
-    config = dict(model.config)
-    if config["groups"] != 1:
-        raise SystemExit("Structured pruning is not implemented for grouped convolutions (--groups > 1).")
     state = model.state_dict()
     inner = []
-    for i, block in enumerate(model.blocks):
+    for i, block in enumerate(model.blocks):  # the kind of convolution may differ from one stage to the next
         prefix = f"blocks.{i}."
+        separable = isinstance(block.conv1, nn.Sequential)
+        if not separable and block.conv1.groups != 1:
+            raise SystemExit("Structured pruning is not implemented for grouped convolutions (--groups > 1).")
         # Separable block: conv1 is (depthwise, 1x1) and the filters that produce the inner
         # feature maps are those of the 1x1 convolution; conv2 is (depthwise, 1x1) too.
-        first = prefix + ("conv1.1.weight" if config["separable"] else "conv1.weight")
+        first = prefix + ("conv1.1.weight" if separable else "conv1.weight")
         norms = state[first].abs().sum(dim=(1, 2, 3))  # L1 norm of each filter
         n_keep = max(1, round(len(norms) * (1 - amount)))
         keep = norms.argsort(descending=True)[:n_keep].sort().values
@@ -69,12 +69,12 @@ def prune_structured(model, amount):
         state[first] = state[first][keep]                    # outputs of the first convolution
         for name in ("weight", "bias", "running_mean", "running_var"):
             state[prefix + "bn1." + name] = state[prefix + "bn1." + name][keep]
-        if config["separable"]:
+        if separable:
             state[prefix + "conv2.0.weight"] = state[prefix + "conv2.0.weight"][keep]        # depthwise: one kernel per feature map
             state[prefix + "conv2.1.weight"] = state[prefix + "conv2.1.weight"][:, keep]     # inputs of the 1x1 convolution
         else:
             state[prefix + "conv2.weight"] = state[prefix + "conv2.weight"][:, keep]         # inputs of the second convolution
-    smaller = ResNet(**dict(config, inner=inner))
+    smaller = ResNet(**dict(model.config, inner=inner))
     smaller.load_state_dict(state)
     return smaller
 

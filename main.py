@@ -172,6 +172,7 @@ def train(model, train_loader, test_loader, args, run=None, teacher=None):
 
 def save(model, run, accuracy, args):
     """Write the checkpoint and the ONNX file of a run, send the final accuracy and the ONNX file."""
+    os.makedirs(args.chkpt_path, exist_ok=True)
     checkpoint = os.path.join(args.chkpt_path, run.id + ".pt")
     onnx_file = os.path.join(args.chkpt_path, run.id + ".onnx")
     torch.save({"config": model.config, "state_dict": model.state_dict()}, checkpoint)
