@@ -282,16 +282,17 @@ function layersSVG(A) {
   SC.forEach((sc, b) => {
     const idx = L.map((l, i) => l.b === b ? i : -1).filter(i => i >= 0);
     const xa = pos[idx[0]] - 6.5, xb = pos[idx[idx.length - 1]] + bw + 6.5, ya = 9, mid = (xa + xb) / 2;
-    s.append(el("path", { d: `M${xa},${cy} V${ya + 5} Q${xa},${ya} ${xa + 5},${ya} H${xb - 5} Q${xb},${ya} ${xb},${ya + 5} V${cy}`, fill: "none", stroke: css("--p9"), "stroke-width": 1.5 }));
-    s.append(el("circle", { cx: xb, cy, r: 3, fill: css("--panel"), stroke: css("--p9"), "stroke-width": 1.5 }));
+    s.append(el("path", { d: `M${xa},${cy} V${ya + 5} Q${xa},${ya} ${xa + 5},${ya} H${xb - 5} Q${xb},${ya} ${xb},${ya + 5} V${cy}`, fill: "none", stroke: css("--muted"), "stroke-width": 1.5 }));
+    s.append(el("circle", { cx: xb, cy, r: 3, fill: css("--panel"), stroke: css("--muted"), "stroke-width": 1.5 }));
     if (sc.conv) {
-      const r = el("rect", { x: mid - 4.5, y: ya - 6, width: 9, height: 12, rx: 2, fill: css("--p4"), stroke: sc.s > 1 ? css("--fg") : "none", "stroke-width": 1.5 });
+      const r = el("rect", { x: mid - 4.5, y: ya - 6, width: 9, height: 12, rx: 2, fill: css("--p3"), stroke: sc.s > 1 ? css("--fg") : "none", "stroke-width": 1.5 });
       r.dataset.t = `raccourci : conv 1×1, ${sc.cin} vers ${sc.cout}, stride ${sc.s}`; s.append(r);
     }
   });
   L.forEach((l, i) => {
     let fill = css("--p1");
-    if (l.t === "fc") fill = css("--p8"); else if (l.g > 1 && l.g === l.cin) fill = css("--p2"); else if (l.g > 1) fill = css("--p10"); else if (l.k === 1) fill = css("--p4");
+    // mêmes couleurs que les schémas du cours : bleu conv 3×3, violet groupée, orange depthwise, vert 1×1, brun dense
+    if (l.t === "fc") fill = css("--p11"); else if (l.g > 1 && l.g === l.cin) fill = css("--p7"); else if (l.g > 1) fill = css("--p9"); else if (l.k === 1) fill = css("--p3");
     const t = el("rect", { x: pos[i], y: cy - hOf(l.cout) / 2, width: bw, height: hOf(l.cout), rx: 2, fill, stroke: l.s > 1 ? css("--fg") : "none", "stroke-width": l.s > 1 ? 1.5 : 0 });
     t.dataset.t = l.t === "fc" ? `dense, ${l.cin} vers ${l.cout}` :
       `conv ${l.k}×${l.k}${l.g > 1 ? (l.g === l.cin ? " depthwise" : ", " + l.g + " groupes") : ""}, ${l.cin} vers ${l.cout} feature maps, stride ${l.s}, sortie ${l.res}×${l.res}`;
@@ -307,10 +308,10 @@ function layersSVG(A) {
 }
 const ARCH_AIDE = "Survoler une barre pour le détail de la couche.";
 const ARCH_LEGENDE = `<div class="legend" style="margin-top:6px">
-  <span><i class="sq" style="background:var(--p1)"></i>conv 3×3</span><span><i class="sq" style="background:var(--p10)"></i>conv 3×3 groupée</span>
-  <span><i class="sq" style="background:var(--p2)"></i>conv 3×3 depthwise</span><span><i class="sq" style="background:var(--p4)"></i>conv 1×1</span>
-  <span><i class="sq" style="background:var(--p8)"></i>dense</span><span><i class="sq" style="background:none;border:1.5px solid var(--fg)"></i>contour noir : stride 2</span>
-  <span><i style="display:inline-block;width:18px;height:8px;border:1.5px solid var(--p9);border-bottom:none;border-radius:5px 5px 0 0"></i>raccourci d'un bloc résiduel (carré vert : avec conv 1×1)</span>
+  <span><i class="sq" style="background:var(--p1)"></i>conv 3×3</span><span><i class="sq" style="background:var(--p9)"></i>conv 3×3 groupée</span>
+  <span><i class="sq" style="background:var(--p7)"></i>conv 3×3 depthwise</span><span><i class="sq" style="background:var(--p3)"></i>conv 1×1</span>
+  <span><i class="sq" style="background:var(--p11)"></i>dense</span><span><i class="sq" style="background:none;border:1.5px solid var(--fg)"></i>contour noir : stride 2</span>
+  <span><i style="display:inline-block;width:18px;height:8px;border:1.5px solid var(--muted);border-bottom:none;border-radius:5px 5px 0 0"></i>raccourci d'un bloc résiduel (carré vert : avec conv 1×1)</span>
   <span>hauteur d'une barre : nombre de feature maps en sortie</span></div>`;
 function curveSVG(r, iTrain, iTest, opt) {
   // opt : {titre, pct, seuil}. Trait plein : test. Tirets : entraînement.

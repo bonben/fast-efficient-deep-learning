@@ -172,10 +172,10 @@ python3.11 main.py --group GROUPE --code CODE
   \begin{tikzpicture}[x=0.95mm, y=1mm]
     \node[box, minimum width=5mm, minimum height=22mm, inner sep=0pt] (img) at (0,0) {};
     \couche{11}{3}{22}{hw}
-    \couche{24}{3}{22}{hw} \couche{30}{3}{22}{hw} \node[kern, circle, minimum size=4.5mm, minimum height=0pt, inner sep=0pt] (a1) at (38,0) {$+$};
-    \couche{50}{5}{14}{hw} \couche{58}{5}{14}{hw} \node[kern, circle, minimum size=4.5mm, minimum height=0pt, inner sep=0pt] (a2) at (67,0) {$+$};
-    \couche{81}{8}{8}{hw} \couche{92}{8}{8}{hw} \node[kern, circle, minimum size=4.5mm, minimum height=0pt, inner sep=0pt] (a3) at (103,0) {$+$};
-    \couche{114}{3}{8}{sw}
+    \couche{24}{3}{22}{hw} \couche{30}{3}{22}{hw} \node[box, circle, minimum size=4.5mm, minimum height=0pt, inner sep=0pt] (a1) at (38,0) {$+$};
+    \couche{50}{5}{14}{hw} \couche{58}{5}{14}{hw} \node[box, circle, minimum size=4.5mm, minimum height=0pt, inner sep=0pt] (a2) at (67,0) {$+$};
+    \couche{81}{8}{8}{hw} \couche{92}{8}{8}{hw} \node[box, circle, minimum size=4.5mm, minimum height=0pt, inner sep=0pt] (a3) at (103,0) {$+$};
+    \couche{114}{3}{8}{box}
     \couche{126}{3}{8}{cfg}
     \node[box, minimum width=3mm, minimum height=5mm, inner sep=0pt] (out) at (137,0) {};
     % flux principal
@@ -185,8 +185,8 @@ python3.11 main.py --group GROUPE --code CODE
     \draw[arr, line width=0.6pt] (18,0) -- (18,15) -- (38,15) -- (a1.north);
     \draw[arr, line width=0.6pt] (44,0) -- (44,15) -- (67,15) -- (a2.north);
     \draw[arr, line width=0.6pt] (73.5,0) -- (73.5,15) -- (103,15) -- (a3.north);
-    \node[labn, minimum width=7mm, minimum height=4mm, inner sep=0.5pt, font=\scriptsize] at (55.5,15) {1\x{}1};
-    \node[labn, minimum width=7mm, minimum height=4mm, inner sep=0.5pt, font=\scriptsize] at (88,15) {1\x{}1};
+    \node[sw, minimum width=7mm, minimum height=4mm, inner sep=0.5pt, font=\scriptsize] at (55.5,15) {1\x{}1};
+    \node[sw, minimum width=7mm, minimum height=4mm, inner sep=0.5pt, font=\scriptsize] at (88,15) {1\x{}1};
     % étiquettes
     \node[lbl] at (0,-14.5) {image};
     \node[lbl] at (11,-14.5) {conv};
@@ -200,7 +200,7 @@ python3.11 main.py --group GROUPE --code CODE
   \gap
   \raggedright
   \begin{itemize}
-    \item Chaque barre bleue est une convolution 3\x{}3 suivie d'une BatchNorm. Sa hauteur : la résolution \textbf{en sortie}. Sa largeur : le nombre de feature maps en sortie.
+    \item Barre bleue : convolution 3\x{}3 et BatchNorm. Vert : convolution 1\x{}1. Jaune : couche dense. Sa hauteur : la résolution \textbf{en sortie}. Sa largeur : le nombre de feature maps en sortie.
     \item C'est le réseau qui s'entraîne en ce moment : \nb{78\,042 paramètres}.
   \end{itemize}
 \end{frame}
@@ -235,13 +235,13 @@ python3.11 main.py --group GROUPE --code CODE
   \frametitle{Convolution}
   \centering
   \begin{tikzpicture}[x=0.72mm, y=0.72mm]
-    \foreach \k in {2,1,0} \draw[draw=hwdark, fill=hwlight, line width=0.6pt] (\k*2,\k*2) rectangle ++(26,26);
+    \foreach \k in {2,1,0} \draw[draw=black, fill=white, line width=0.6pt] (\k*2,\k*2) rectangle ++(26,26);
     \draw[draw=markdark, fill=marklight, line width=1.2pt] (8,10) rectangle ++(8,8);
     \node[lbl] at (15,-5) {entrée : $F_e = 3$ feature maps $H \times W$};
     \filt{52}{10}{8}{draw=markdark, fill=marklight, line width=0.6pt}
-    \foreach \f in {1,2,3} {\filt{52+\f*14}{10}{8}{draw=kerndark, fill=kernlight, line width=0.6pt}}
+    \foreach \f in {1,2,3} {\filt{52+\f*14}{10}{8}{draw=hwdark, fill=hwlight, line width=0.6pt}}
     \node[lbl] at (77,1) {$F_s = 4$ filtres de $F_e = 3$ kernels $k \times k$};
-    \foreach \k in {3,2,1} \draw[draw=swdark, fill=swlight, line width=0.6pt] (124+\k*2,\k*2) rectangle ++(20,20);
+    \foreach \k in {3,2,1} \draw[draw=black, fill=white, line width=0.6pt] (124+\k*2,\k*2) rectangle ++(20,20);
     \draw[draw=markdark, fill=marktint, line width=0.6pt] (124,0) rectangle ++(20,20);
     \draw[draw=markdark, fill=marklight, line width=1.2pt] (130,10) rectangle ++(3,3);
     \node[lbl] at (137,-5) {sortie : $F_s = 4$ feature maps $H_s \times W_s$};
@@ -261,12 +261,12 @@ python3.11 main.py --group GROUPE --code CODE
   \frametitle{Question 1 : première convolution}
   \centering
   \begin{tikzpicture}[x=0.72mm, y=0.72mm]
-    \foreach \k in {2,1,0} \draw[draw=hwdark, fill=hwlight, line width=0.6pt] (\k*2,\k*2) rectangle ++(24,24);
+    \foreach \k in {2,1,0} \draw[draw=black, fill=white, line width=0.6pt] (\k*2,\k*2) rectangle ++(24,24);
     \draw[draw=markdark, fill=marklight, line width=1.2pt] (6,8) rectangle ++(8,8);
     \node[lbl] at (14,-5) {3 feature maps 32\x{}32};
-    \foreach \l in {0,1} \foreach \c in {0,...,7} {\filt{44+\c*10.5}{3+\l*13}{6.5}{draw=kerndark, fill=kernlight, line width=0.5pt}}
+    \foreach \l in {0,1} \foreach \c in {0,...,7} {\filt{44+\c*10.5}{3+\l*13}{6.5}{draw=hwdark, fill=hwlight, line width=0.5pt}}
     \node[lbl] at (85,-5) {16 filtres};
-    \foreach \k in {5,4,3,2,1,0} \draw[draw=swdark, fill=swlight, line width=0.6pt] (144+\k*2,\k*2) rectangle ++(24,24);
+    \foreach \k in {5,4,3,2,1,0} \draw[draw=black, fill=white, line width=0.6pt] (144+\k*2,\k*2) rectangle ++(24,24);
     \draw[draw=markdark, fill=marklight, line width=1.2pt] (154,10) rectangle ++(3,3);
     \node[lbl] at (160,-5) {16 feature maps 32\x{}32};
     \draw[arr] (31,13) -- (41,13);
@@ -363,10 +363,10 @@ python3.11 main.py --group GROUPE --code CODE
     \begin{tikzpicture}[node distance=2.1mm, every node/.append style={minimum height=5.4mm}]
       \node[box] (x) {$x$};
       \node[hw, below=of x, minimum width=34mm] (c1) {conv 3\x{}3, BatchNorm};
-      \node[sw, below=of c1, minimum width=34mm] (r1) {ReLU};
+      \node[box, below=of c1, minimum width=34mm] (r1) {ReLU};
       \node[hw, below=of r1, minimum width=34mm] (c2) {conv 3\x{}3, BatchNorm};
-      \node[kern, below=of c2, minimum width=10mm] (add) {$+$};
-      \node[sw, below=of add, minimum width=34mm] (r2) {ReLU};
+      \node[box, below=of c2, minimum width=10mm] (add) {$+$};
+      \node[box, below=of add, minimum width=34mm] (r2) {ReLU};
       \draw[arr] (x) -- (c1); \draw[arr] (c1) -- (r1); \draw[arr] (r1) -- (c2);
       \draw[arr] (c2) -- (add); \draw[arr] (add) -- (r2);
       \draw[arr] (x.east) -- ++(22mm,0) |- (add.east);
@@ -389,10 +389,10 @@ python3.11 main.py --group GROUPE --code CODE
     \begin{tikzpicture}[node distance=2.4mm, every node/.append style={minimum height=5.6mm}]
       \node[box] (x) {16\x{}32\x{}32};
       \node[hw, below=of x, minimum width=38mm] (c1) {conv 3\x{}3, 16 vers 16, BN};
-      \node[sw, below=of c1, minimum width=38mm] (r1) {ReLU};
+      \node[box, below=of c1, minimum width=38mm] (r1) {ReLU};
       \node[hw, below=of r1, minimum width=38mm] (c2) {conv 3\x{}3, 16 vers 16, BN};
-      \node[kern, below=of c2, minimum width=10mm] (add) {$+$};
-      \node[sw, below=of add, minimum width=38mm] (r2) {ReLU};
+      \node[box, below=of c2, minimum width=10mm] (add) {$+$};
+      \node[box, below=of add, minimum width=38mm] (r2) {ReLU};
       \draw[arr] (x) -- (c1); \draw[arr] (c1) -- (r1); \draw[arr] (r1) -- (c2);
       \draw[arr] (c2) -- (add); \draw[arr] (add) -- (r2);
       \draw[arr] (x.east) -- ++(16mm,0) |- (add.east);
@@ -444,11 +444,11 @@ python3.11 main.py --group GROUPE --code CODE
     \begin{tikzpicture}[node distance=2.4mm, every node/.append style={minimum height=5.6mm}]
       \node[box] (x) {16\x{}32\x{}32};
       \node[hw, below=of x, minimum width=38mm] (c1) {conv 3\x{}3, 16 vers 32, stride 2};
-      \node[sw, below=of c1, minimum width=38mm] (r1) {ReLU};
+      \node[box, below=of c1, minimum width=38mm] (r1) {ReLU};
       \node[hw, below=of r1, minimum width=38mm] (c2) {conv 3\x{}3, 32 vers 32};
-      \node[kern, below=of c2, minimum width=10mm] (add) {$+$};
-      \node[sw, below=of add, minimum width=38mm] (r2) {ReLU};
-      \node[labn, right=4mm of r1, minimum width=14mm, align=center] (sc) {conv 1\x{}1\\stride 2};
+      \node[box, below=of c2, minimum width=10mm] (add) {$+$};
+      \node[box, below=of add, minimum width=38mm] (r2) {ReLU};
+      \node[sw, right=4mm of r1, minimum width=14mm, align=center] (sc) {conv 1\x{}1\\stride 2};
       \draw[arr] (x) -- (c1); \draw[arr] (c1) -- (r1); \draw[arr] (r1) -- (c2);
       \draw[arr] (c2) -- (add); \draw[arr] (add) -- (r2);
       \draw[arr] (x.east) -| (sc.north);
@@ -496,8 +496,8 @@ python3.11 main.py --group GROUPE --code CODE
     \end{enumerate}
   \nextcol
     \begin{tikzpicture}[x=1mm, y=1mm]
-      \foreach \i in {0,...,4} \node[hw, minimum size=5mm, minimum height=5mm, inner sep=0pt] (e\i) at (0,-\i*8) {};
-      \foreach \j in {0,...,2} \node[sw, minimum size=5mm, minimum height=5mm, inner sep=0pt] (s\j) at (30,-8-\j*8) {};
+      \foreach \i in {0,...,4} \node[box, minimum size=5mm, minimum height=5mm, inner sep=0pt] (e\i) at (0,-\i*8) {};
+      \foreach \j in {0,...,2} \node[box, minimum size=5mm, minimum height=5mm, inner sep=0pt] (s\j) at (30,-8-\j*8) {};
       \foreach \i in {0,...,4} \foreach \j in {0,...,2} \draw[line width=0.4pt] (e\i) -- (s\j);
       \node[lbl] at (0,7) {$n_e$ entrées};
       \node[lbl] at (30,-1) {$n_s$ sorties};
@@ -731,8 +731,8 @@ for epoch in range(epochs):
     \node[hw, right=of e1] (e2) {étage 2\\$2w$, 16\x{}16};
     \node[hw, right=of e2] (e3) {étage 3\\$4w$, 8\x{}8};
     \node[ghost, right=of e3] (e4) {étage 4\\$8w$, 4\x{}4};
-    \node[kern, right=of e4] (p) {moyenne\\globale};
-    \node[hw, right=of p] (d) {dense\\10};
+    \node[box, right=of e4] (p) {moyenne\\globale};
+    \node[cfg, right=of p] (d) {dense\\10};
     \foreach \a/\b in {x/s,s/e1,e1/e2,e2/e3,e3/e4,e4/p,p/d} \draw[arr] (\a) -- (\b);
   \end{tikzpicture}
   \gap
@@ -1167,12 +1167,12 @@ python3.11 submit.py RUN.onnx
   \frametitle{Convolution groupée}
   \begin{figtext}[0.44][c]
     \begin{tikzpicture}[x=1mm, y=1mm]
-      \foreach \i in {0,...,3} \node[hw, minimum size=5mm, minimum height=5mm, inner sep=0pt] (e\i) at (0,-\i*8) {};
-      \foreach \j in {0,...,3} \node[sw, minimum size=5mm, minimum height=5mm, inner sep=0pt] (s\j) at (46,-\j*8) {};
-      \foreach \j in {0,1} {\filt[2]{20}{-\j*8-2.5}{5}{draw=hwdark, fill=hwlight, line width=0.5pt}}
-      \foreach \j in {2,3} {\filt[2]{20}{-\j*8-2.5}{5}{draw=labdark, fill=lablight, line width=0.5pt}}
-      \foreach \i in {0,1} \foreach \j in {0,1} \draw[line width=0.6pt, draw=hwdark] (e\i.east) -- (19.5,-\j*8);
-      \foreach \i in {2,3} \foreach \j in {2,3} \draw[line width=0.6pt, draw=labdark] (e\i.east) -- (19.5,-\j*8);
+      \foreach \i in {0,...,3} \node[box, minimum size=5mm, minimum height=5mm, inner sep=0pt] (e\i) at (0,-\i*8) {};
+      \foreach \j in {0,...,3} \node[box, minimum size=5mm, minimum height=5mm, inner sep=0pt] (s\j) at (46,-\j*8) {};
+      \foreach \j in {0,1} {\filt[2]{20}{-\j*8-2.5}{5}{draw=kerndark, fill=kernlight, line width=0.5pt}}
+      \foreach \j in {2,3} {\filt[2]{20}{-\j*8-2.5}{5}{draw=kerndark, fill=kernlight, line width=0.5pt}}
+      \foreach \i in {0,1} \foreach \j in {0,1} \draw[line width=0.6pt, draw=kerndark] (e\i.east) -- (19.5,-\j*8);
+      \foreach \i in {2,3} \foreach \j in {2,3} \draw[line width=0.6pt, draw=kerndark, dashed] (e\i.east) -- (19.5,-\j*8);
       \foreach \j in {0,...,3} \draw[arr, line width=0.6pt] (27.5,-\j*8) -- (s\j.west);
       \node[lbl] at (0,7) {$F_e = 4$};
       \node[lbl] at (23,7) {4 filtres de 2 kernels};
@@ -1195,8 +1195,8 @@ python3.11 submit.py RUN.onnx
   \centering
   \begin{tikzpicture}[node distance=9mm]
     \node[box] (x) {$F_e$ feature maps};
-    \node[hw, right=of x] (dw) {conv 3\x{}3 depthwise\\$9\,F_e$ paramètres};
-    \node[cfg, right=of dw] (pw) {conv 1\x{}1\\$F_e\,F_s$ paramètres};
+    \node[labn, right=of x] (dw) {conv 3\x{}3 depthwise\\$9\,F_e$ paramètres};
+    \node[sw, right=of dw] (pw) {conv 1\x{}1\\$F_e\,F_s$ paramètres};
     \node[box, right=of pw] (y) {$F_s$ feature maps};
     \draw[arr] (x) -- (dw); \draw[arr] (dw) -- (pw); \draw[arr] (pw) -- (y);
   \end{tikzpicture}
@@ -1206,7 +1206,7 @@ nn.Conv2d(c_in, c_in, 3, padding=1, groups=c_in, bias=False)
 nn.Conv2d(c_in, c_out, 1, bias=False)
 \end{lstlisting}
   \raggedright
-  \aside{La 3\x{}3 traite l'espace, la 1\x{}1 mélange les feature maps. C'est la brique de MobileNet. Dans \texttt{main.py} : \texttt{-{}-separable}.}
+  \aside{La 3\x{}3 traite l'espace, la 1\x{}1 mélange les feature maps : brique de MobileNet, \texttt{-{}-separable}. Couleurs du cours et de la page Résultats : bleu, conv 3\x{}3 ; violet, groupée ; orange, \emph{depthwise} ; vert, 1\x{}1.}
 \end{frame}
 
 \begin{frame}
