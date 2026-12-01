@@ -8,8 +8,8 @@ Les questions sont servies par le quiz de cours de berthier (`~/Projects/quiz`, 
 
 | Question | Réponse |
 |---|---|
-| Combien de kernels dans un filter ? | 3 (un par feature map d'entrée) |
-| Combien de poids dans un filter ? | 27 (3 kernels de 3 × 3) |
+| Combien de kernels dans un filtre ? | 3 (un par feature map d'entrée) |
+| Combien de poids dans un filtre ? | 27 (3 kernels de 3 × 3) |
 | Combien de multiplications pour une valeur de sortie ? | 27 |
 | Combien de paramètres pour la couche ? | 432 (16 × 27) |
 | Combien de MAC pour la couche ? | 442 368 (432 × 32 × 32) |
