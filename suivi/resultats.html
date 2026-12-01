@@ -59,6 +59,8 @@ th:nth-child(-n+3), td:nth-child(-n+3) { text-align: left; }
 td.m { font-family: var(--mono); font-size: .82rem; }
 tbody tr { cursor: pointer; } tbody tr:hover, tbody tr.sel { background: var(--grid); }
 .tw { overflow-x: auto; margin-top: 20px; }
+.left { min-width: 0; }
+@media (min-width: 901px) { #detail { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow-y: auto; } }
 .ok { color: var(--p3); font-weight: 600; }
 </style>
 
@@ -69,6 +71,7 @@ tbody tr { cursor: pointer; } tbody tr:hover, tbody tr.sel { background: var(--g
     <a href="./">Page du cours</a>
   </header>
   <div class="main">
+    <div class="left">
     <section class="card">
       <div class="legend" id="legend"></div>
       <div id="chart"></div>
@@ -79,9 +82,10 @@ tbody tr { cursor: pointer; } tbody tr:hover, tbody tr.sel { background: var(--g
       </div>
       <div class="hint">Un point par entraînement, à la précision de test de sa dernière époque. Survoler un point ou une ligne du tableau pour voir l'entraînement ; cliquer pour le garder affiché. Cliquer sur un groupe de la légende pour le masquer.</div>
     </section>
+    <div class="card tw"><table><thead id="thead"></thead><tbody id="tbody"></tbody></table></div>
+    </div>
     <section class="card" id="detail"><div class="note">Aucun entraînement pour l'instant.</div></section>
   </div>
-  <div class="card tw"><table><thead id="thead"></thead><tbody id="tbody"></tbody></table></div>
 </div>
 
 <script>
@@ -365,7 +369,7 @@ document.getElementById("thead").addEventListener("click", ev => {
 const tb = document.getElementById("tbody");
 tb.addEventListener("mouseover", ev => { const tr = ev.target.closest("tr"); if (!tr) return; const r = byId(tr.dataset.id); if (r !== hovered) { hovered = r; show(); drawChart(); } });
 tb.addEventListener("mouseleave", () => { if (hovered) { hovered = null; show(); drawChart(); } });
-tb.addEventListener("click", ev => { const tr = ev.target.closest("tr"); if (!tr) return; const r = byId(tr.dataset.id); pinned = pinned === r ? null : r; show(); drawChart(); window.scrollTo({ top: 0, behavior: "smooth" }); });
+tb.addEventListener("click", ev => { const tr = ev.target.closest("tr"); if (!tr) return; const r = byId(tr.dataset.id); pinned = pinned === r ? null : r; show(); drawChart(); });
 
 function renderAll() { renderStats(); if (!zoomed) view = fullView(); drawChart(); renderTable(); show(); }
 async function charge() {
