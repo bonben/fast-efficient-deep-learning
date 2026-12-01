@@ -10,6 +10,7 @@ Tourne sur la machine de l'enseignant, sans dépendance (bibliothèque standard 
 Données dans suivi/data/ : suivi.sqlite, onnx/<id>.onnx, code.txt (code de la classe).
 Lancement : python3 suivi/serveur.py [port]   (8796 par défaut)
 """
+import hashlib
 import hmac
 import html
 import json
@@ -20,6 +21,7 @@ import sqlite3
 import sys
 import threading
 import time
+import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
@@ -34,6 +36,7 @@ SOUS_TITRE = "ENSEIRB-MATMECA, décembre 2026"
 ADRESSE = os.environ.get("EFFDL_ADRESSE", "https://roustam.tail998fff.ts.net:10000")  # celle du QR code (qr.svg)
 LIEN_QUIZ = os.environ.get("EFFDL_QUIZ", "quiz/")
 LIEN_BANC = os.environ.get("EFFDL_BANC", "https://roustam.tail998fff.ts.net:8443")
+BANC_LOCAL = os.environ.get("EFFDL_BANC_LOCAL", "http://192.168.60.227:8000")  # le banc, vu depuis cette machine
 ONNX_MAX = 64 * 1024 * 1024
 VERROU = threading.Lock()
 
@@ -51,6 +54,13 @@ with base() as db:
     db.execute("""CREATE TABLE IF NOT EXISTS epoque(
         run TEXT, epoque INTEGER, train_loss REAL, test_loss REAL, train_acc REAL, test_acc REAL, lr REAL, secondes REAL,
         PRIMARY KEY(run, epoque))""")
+    # mesures du banc Raspberry Pi, rattachées aux entraînements par l'empreinte du fichier ONNX
+    db.execute("CREATE TABLE IF NOT EXISTS mesure(sid INTEGER PRIMARY KEY, sha256 TEXT, groupe TEXT, etat TEXT, resultat TEXT)")
+    if "sha256" not in [c[1] for c in db.execute("PRAGMA table_info(run)")]:
+        db.execute("ALTER TABLE run ADD COLUMN sha256 TEXT")
+        for nom in os.listdir(ONNX):
+            with open(os.path.join(ONNX, nom), "rb") as f:
+                db.execute("UPDATE run SET sha256=? WHERE id=?", (hashlib.sha256(f.read()).hexdigest(), nom[:-5]))
 
 
 def code_classe():
@@ -71,10 +81,38 @@ def supports():
     return out
 
 
+def releve_banc():
+    """Recopie les soumissions du banc de mesure, toutes les 15 s, en parcourant leurs identifiants."""
+    while True:
+        try:
+            with base() as db:
+                finis = {r["sid"] for r in db.execute("SELECT sid FROM mesure WHERE etat IN ('done', 'failed')")}
+            sid, absents = 1, 0
+            while absents < 20:  # les identifiants ont des trous : on s'arrête après 20 absents de suite
+                if sid not in finis:
+                    try:
+                        with urllib.request.urlopen(f"{BANC_LOCAL}/api/submission/{sid}", timeout=5) as r:
+                            d = json.loads(r.read())
+                    except urllib.error.HTTPError:
+                        sid, absents = sid + 1, absents + 1
+                        continue
+                    with VERROU, base() as db:
+                        db.execute("INSERT OR REPLACE INTO mesure VALUES(?,?,?,?,?)",
+                                   (sid, d.get("sha256"), d.get("groupe"), d.get("etat"), json.dumps(d.get("resultat"))))
+                sid, absents = sid + 1, 0
+        except Exception as e:
+            print("relevé du banc :", type(e).__name__, e, flush=True)
+        time.sleep(15)
+
+
 def liste_runs():
     with base() as db:
         runs = [dict(r) for r in db.execute(
-            "SELECT id, groupe, debut, maj, fin, config, params, mac, final, cmd, machine, note, diff != '' AS modifie FROM run ORDER BY debut")]
+            "SELECT id, groupe, debut, maj, fin, config, params, mac, final, cmd, machine, note, sha256, diff != '' AS modifie FROM run ORDER BY debut")]
+        mesures = {}
+        for m in db.execute("SELECT * FROM mesure ORDER BY sid"):  # la dernière mesure d'un même fichier l'emporte
+            if m["sha256"] and not (m["etat"] != "done" and m["sha256"] in mesures):
+                mesures[m["sha256"]] = m
         hist = {}
         for e in db.execute("SELECT * FROM epoque ORDER BY run, epoque"):
             hist.setdefault(e["run"], []).append(
@@ -83,7 +121,12 @@ def liste_runs():
         r["config"] = json.loads(r["config"] or "{}")
         r["hist"] = hist.get(r["id"], [])
         r["onnx"] = os.path.isfile(os.path.join(ONNX, r["id"] + ".onnx"))
-    return {"maintenant": time.time(), "runs": runs}
+        m, r["pi"] = mesures.get(r.pop("sha256")), None
+        if m:
+            res = json.loads(m["resultat"] or "null") or {}
+            r["pi"] = {"sid": m["sid"], "etat": m["etat"], **{k: res.get(k) for k in
+                       ("accuracy", "latency_ms", "throughput_ips", "memory_mb", "size_bytes", "params")}}
+    return {"maintenant": time.time(), "banc": LIEN_BANC, "runs": runs}
 
 
 STYLE = """
@@ -185,6 +228,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.envoi({"erreur": "run inconnu"}, code=403)
             with open(os.path.join(ONNX, run + ".onnx"), "wb") as f:
                 f.write(corps)
+            with VERROU, base() as db:
+                db.execute("UPDATE run SET sha256=? WHERE id=?", (hashlib.sha256(corps).hexdigest(), run))
             return self.envoi({"ok": True})
         try:
             d = json.loads(corps)
@@ -201,7 +246,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.envoi({"erreur": "nom de groupe manquant"}, code=400)
             run, cle, t = secrets.token_hex(4), secrets.token_hex(8), time.time()
             with VERROU, base() as db:
-                db.execute("INSERT INTO run VALUES(?,?,?,?,?,NULL,?,?,?,NULL,?,?,?,?)",
+                db.execute("INSERT INTO run VALUES(?,?,?,?,?,NULL,?,?,?,NULL,?,?,?,?,NULL)",
                            (run, cle, groupe, t, t, json.dumps(d.get("config", {})), int(d.get("params") or 0),
                             int(d.get("mac") or 0), str(d.get("cmd", ""))[:2000], str(d.get("diff", ""))[:300000],
                             str(d.get("machine", ""))[:60], str(d.get("note", ""))[:500]))
@@ -231,4 +276,5 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     print(f"suivi sur le port {PORT}, code de classe {'présent' if code_classe() else 'ABSENT : suivi fermé'}", flush=True)
+    threading.Thread(target=releve_banc, daemon=True).start()
     ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()

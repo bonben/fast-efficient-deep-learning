@@ -21,13 +21,12 @@ DEFAULT_SERVER = "https://roustam.tail998fff.ts.net:8443"
 
 
 def read_model(path):
-    """Bytes of the model, with external '.data' weights packed inside when possible."""
-    try:
+    """Bytes of the model, with external '.data' weights packed inside if there are any."""
+    if os.path.exists(path + ".data"):  # weights stored next to the file: pack them inside
         import onnx
         return onnx.load(path).SerializeToString()
-    except ImportError:
-        with open(path, "rb") as f:
-            return f.read()
+    with open(path, "rb") as f:  # the file as it is: the results page recognizes it by its content
+        return f.read()
 
 
 def call(url, data=None, headers=None):

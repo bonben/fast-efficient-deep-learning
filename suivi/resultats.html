@@ -76,11 +76,11 @@ tbody tr { cursor: pointer; } tbody tr:hover, tbody tr.sel { background: var(--g
       <div class="legend" id="legend"></div>
       <div id="chart"></div>
       <div class="zoom">
-        <select id="axe"><option value="params">abscisse : paramètres</option><option value="mac">abscisse : MAC</option></select>
+        <select id="axe"><option value="params">abscisse : paramètres</option><option value="mac">abscisse : MAC</option><option value="lat">abscisse : latence Pi</option></select>
         <button type="button" id="zSeuil">Autour de 90 %</button><button type="button" id="zFull">Vue complète</button>
         <span>molette : zoom · glisser : déplacer</span>
       </div>
-      <div class="hint">Un point par entraînement, à la précision de test de sa dernière époque. Survoler un point ou une ligne du tableau pour voir l'entraînement ; cliquer pour le garder affiché. Cliquer sur un groupe de la légende pour le masquer.</div>
+      <div class="hint">Un point par entraînement. Point plein : le fichier ONNX a été déposé sur le banc, la précision est celle mesurée par la Raspberry Pi. Point creux : précision de test de la dernière époque, pas encore confirmée (marquée * dans le tableau). Survoler un point ou une ligne du tableau pour voir l'entraînement ; cliquer pour le garder affiché. Cliquer sur un groupe de la légende pour le masquer.</div>
     </section>
     <div class="card tw"><table><thead id="thead"></thead><tbody id="tbody"></tbody></table></div>
     </div>
@@ -102,7 +102,7 @@ function dur(s) {
   const m = s / 60; if (m < 90) return (m < 10 ? m.toFixed(1).replace(".", ",") : Math.round(m)) + " min";
   return (m / 60).toFixed(1).replace(".", ",") + " h";
 }
-let RUNS = [], NOW = 0, groups = [], off = new Set(), axe = "params";
+let BANC = "", RUNS = [], NOW = 0, groups = [], off = new Set(), axe = "params";
 let pinned = null, hovered = null, zoomed = false, tri = { k: "debut", d: -1 };
 const byId = id => RUNS.find(r => r.id === id) || null;
 const color = r => css(PAL[groups.indexOf(r.groupe) % PAL.length]);
@@ -111,11 +111,14 @@ const nomArch = r => { const c = r.config, b = c.blocks || []; return "ResNet-" 
 const archTxt = r => { const c = r.config; return (c.blocks || []).join(" ") + " / " + (c.widths || []).join(" ") + (c.groups > 1 ? " / g" + c.groups : "") + (c.separable ? " / sép." : ""); };
 
 function prepare(d) {
-  NOW = d.maintenant;
+  NOW = d.maintenant; BANC = d.banc || "";
   RUNS = d.runs.map(r => {
     const h = r.hist, last = h.length ? h[h.length - 1] : null;
     r.done = r.fin != null;
-    r.acc = r.final != null ? 100 * r.final : (last ? 100 * last[4] : null);
+    r.accTrain = r.final != null ? 100 * r.final : (last ? 100 * last[4] : null);   // précision vue par main.py
+    r.mes = !!(r.pi && r.pi.etat === "done" && r.pi.accuracy != null);              // mesuré sur la Raspberry Pi
+    r.acc = r.mes ? 100 * r.pi.accuracy : r.accTrain;
+    r.lat = r.mes ? r.pi.latency_ms : null;
     r.ep = h.length;
     r.sec = last ? last[5] : null;
     r.arret = !r.done && NOW - r.maj > 600;   // plus de nouvelles depuis 10 minutes
@@ -124,7 +127,7 @@ function prepare(d) {
   groups = [...new Set(RUNS.map(r => r.groupe))].sort((a, b) => a.localeCompare(b, "fr"));
 }
 function best() {
-  const ok = RUNS.filter(r => r.done && r.acc >= 90 && r.params > 0).sort((a, b) => a.params - b.params);
+  const ok = RUNS.filter(r => r.mes && r.acc >= 90 && r.params > 0).sort((a, b) => a.params - b.params);
   return ok[0] || null;
 }
 function renderStats() {
@@ -132,10 +135,11 @@ function renderStats() {
   document.getElementById("stats").innerHTML =
     `<span><b>${RUNS.length}</b> entraînements</span><span><b>${groups.length}</b> groupes</span>` +
     (run ? `<span><b>${run}</b> en cours</span>` : "") +
-    (b ? `<span>plus petit réseau à 90 % : <b>${fmt(b.params)}</b> paramètres, <b>${pct(b.acc)}</b> (${esc(b.groupe)})</span>` : `<span>aucun réseau à 90 % pour l'instant</span>`);
+    `<span><b>${RUNS.filter(r => r.mes).length}</b> sur la Raspberry Pi</span>` +
+    (b ? `<span>plus petit réseau mesuré à 90 % : <b>${fmt(b.params)}</b> paramètres, <b>${pct(b.acc)}</b> (${esc(b.groupe)})</span>` : `<span>aucun réseau mesuré à 90 % pour l'instant</span>`);
   document.getElementById("legend").innerHTML =
     groups.map(g => `<span class="g${off.has(g) ? " off" : ""}" data-g="${esc(g)}"><i class="dot" style="background:${css(PAL[groups.indexOf(g) % PAL.length])}"></i>${esc(g)}</span>`).join("") +
-    `<span><i class="ring"></i>en cours</span><span><i class="dash"></i>seuil 90 %</span>`;
+    `<span><i class="dot" style="background:var(--muted)"></i>mesuré sur la Raspberry Pi</span><span><i class="ring"></i>entraîné, pas encore mesuré</span><span><i class="ring" style="border-style:dotted"></i>en cours</span><span><i class="dash"></i>seuil 90 %</span>`;
 }
 document.getElementById("legend").addEventListener("click", ev => {
   const g = ev.target.closest(".g"); if (!g) return;
@@ -162,7 +166,7 @@ const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Pr
 svg.style.touchAction = "none";
 document.getElementById("chart").appendChild(svg);
 function ticksLog() {
-  const c = []; for (let e = 2; e <= 10; e++) [1, 2, 5].forEach(m => c.push(m * 10 ** e));
+  const c = []; for (let e = -2; e <= 10; e++) [1, 2, 5].forEach(m => c.push(m * 10 ** e));
   const t = c.filter(p => Math.log10(p) >= view.x0 && Math.log10(p) <= view.x1);
   const step = Math.max(1, Math.ceil(t.length / 8)); return t.filter((_, i) => i % step === 0);
 }
@@ -179,9 +183,9 @@ function drawChart() {
   });
   ticksLog().forEach(p => {
     svg.append(el("line", { x1: X(p), x2: X(p), y1: M.t, y2: H - M.b, stroke: grid }));
-    svg.append(el("text", { x: X(p), y: H - M.b + 18, "text-anchor": "middle" }, court(p)));
+    svg.append(el("text", { x: X(p), y: H - M.b + 18, "text-anchor": "middle" }, axe === "lat" ? String(p).replace(".", ",") : court(p)));
   });
-  svg.append(el("text", { x: (M.l + W - M.r) / 2, y: H - 6, "text-anchor": "middle" }, (axe === "params" ? "paramètres" : "MAC par image") + " (échelle log)"));
+  svg.append(el("text", { x: (M.l + W - M.r) / 2, y: H - 6, "text-anchor": "middle" }, ({ params: "paramètres", mac: "MAC par image", lat: "latence sur la Raspberry Pi, en ms" }[axe]) + " (échelle log)"));
   svg.append(el("text", { x: 14, y: (M.t + H - M.b) / 2, "text-anchor": "middle", transform: `rotate(-90 14 ${(M.t + H - M.b) / 2})` }, "précision de test"));
   if (90 > view.y0 && 90 < view.y1)
     svg.append(el("line", { x1: M.l, x2: W - M.r, y1: Y(90), y2: Y(90), stroke: muted, "stroke-width": 1.5, "stroke-dasharray": "6 4" }));
@@ -189,8 +193,9 @@ function drawChart() {
   [...visibles()].sort((a, b) => sel(a) - sel(b)).forEach(r => {
     const x = X(r[axe]), y = Y(r.acc); if (!inside(x, y)) return;
     const c = color(r), s = sel(r);
-    svg.append(el("circle", { cx: x, cy: y, r: s ? 8 : 5.5, fill: r.done ? c : panel, "fill-opacity": r.done ? (s ? 1 : .8) : 1,
-      stroke: r.done ? (s ? fg : "none") : c, "stroke-width": r.done ? 1.5 : 2.5, "stroke-opacity": r.arret ? .4 : 1 }));
+    // plein : mesuré sur la Raspberry Pi ; creux : entraîné seulement ; creux pointillé : en cours
+    svg.append(el("circle", { cx: x, cy: y, r: s ? 8 : 5.5, fill: r.mes ? c : panel, "fill-opacity": r.mes ? (s ? 1 : .85) : 1,
+      stroke: r.mes ? (s ? fg : "none") : c, "stroke-width": r.mes ? 1.5 : 2.5, "stroke-dasharray": r.done ? "" : "2 3", "stroke-opacity": r.arret ? .4 : 1 }));
   });
   const b = best();
   if (b && !off.has(b.groupe)) {
@@ -312,8 +317,9 @@ function show() {
   const r = courant(), d = document.getElementById("detail");
   document.querySelectorAll("tbody tr").forEach(tr => tr.classList.toggle("sel", r && tr.dataset.id === r.id));
   if (!r) { d.innerHTML = `<div class="note">Aucun entraînement pour l'instant.</div>`; return; }
-  if (shown === r.id && shownEp === r.ep + (r.done ? 1e6 : 0)) return;
-  shown = r.id; shownEp = r.ep + (r.done ? 1e6 : 0);
+  const sig = r.ep + (r.done ? 1e6 : 0) + (r.pi ? 2e6 + r.pi.sid * 10 + (r.mes ? 1 : 0) : 0);
+  if (shown === r.id && shownEp === sig) return;
+  shown = r.id; shownEp = sig;
   const c = r.config, b = best(), L = layers(c);
   const etat = r.done ? "terminé" : r.arret ? `interrompu à l'époque ${r.ep}` : `en cours, époque ${r.ep} sur ${c.epochs}`;
   const hp = [["époques", c.epochs, "epochs"], ["lot", c.batch_size, "batch_size"], ["pas d'apprentissage", c.learning_rate, "learning_rate"],
@@ -323,15 +329,23 @@ function show() {
   const last = r.hist[r.hist.length - 1];
   d.innerHTML = `
     <h2>${esc(r.groupe)} · ${r.id}</h2>
-    <div class="note">${nomArch(r)}${c.groups > 1 ? ", convolutions groupées" : ""}${c.separable ? ", convolutions séparables" : ""} · ${etat}${b && b.id === r.id ? ` · <span class="ok">plus petit réseau à 90 %</span>` : ""}${r.modifie ? " · code modifié" : ""}</div>
+    <div class="note">${nomArch(r)}${c.groups > 1 ? ", convolutions groupées" : ""}${c.separable ? ", convolutions séparables" : ""} · ${etat}${b && b.id === r.id ? ` · <span class="ok">plus petit réseau mesuré à 90 %</span>` : ""}${r.modifie ? " · code modifié" : ""}</div>
     ${r.note ? `<div class="note">Note : ${esc(r.note)}</div>` : ""}
     <div class="big">
       <div><span class="v">${fmt(r.params)}</span><span class="l">paramètres</span></div>
       <div><span class="v">${court(r.mac)}</span><span class="l">MAC par image</span></div>
-      <div><span class="v">${pct(r.acc)}</span><span class="l">précision de test${r.done ? "" : " (provisoire)"}</span></div>
+      <div><span class="v">${pct(r.accTrain)}</span><span class="l">précision de test${r.done ? "" : " (provisoire)"}</span></div>
       <div><span class="v">${last && last[3] != null ? pct(100 * last[3]) : "?"}</span><span class="l">précision d'entraînement</span></div>
       <div><span class="v">${dur(r.sec)}</span><span class="l">${esc(r.machine || "durée")}</span></div>
     </div>
+    <div class="sec">Mesure sur la Raspberry Pi</div>
+    ${r.mes ? `<div class="big">
+      <div><span class="v">${pct(r.acc)}</span><span class="l">précision mesurée</span></div>
+      <div><span class="v">${r.pi.latency_ms.toFixed(2).replace(".", ",")} ms</span><span class="l">latence, une image</span></div>
+      <div><span class="v">${fmt(Math.round(r.pi.throughput_ips))}</span><span class="l">images par seconde</span></div>
+      <div><span class="v">${String(r.pi.memory_mb).replace(".", ",")} Mo</span><span class="l">mémoire</span></div>
+    </div><div class="note"><a href="${BANC}/s/${r.pi.sid}" target="_blank">Détail de la mesure</a></div>`
+    : `<div class="note">${r.pi ? (r.pi.etat === "failed" ? "Dépôt refusé ou mesure en échec." : "Déposé, mesure en attente.") : (r.done ? `Pas encore mesuré. Pour le déposer : <span class="code" style="display:inline;padding:2px 6px">python3.11 submit.py ${r.id}.onnx</span>` : "Entraînement en cours.")}</div>`}
     <div class="sec">Courbes <span style="text-transform:none;letter-spacing:0">(trait plein : test ; tirets : entraînement)</span></div>
     <div class="curves"><div id="cAcc"></div><div id="cLoss"></div></div>
     <div class="sec">Architecture <span style="text-transform:none;letter-spacing:0">(une barre par couche ; survoler pour le détail)</span></div>
@@ -351,7 +365,8 @@ function show() {
 // --- tableau
 const COLS = [["groupe", "Groupe", r => r.groupe], ["id", "Run", r => r.id], ["arch", "Blocs / largeurs", r => archTxt(r)],
   ["params", "Paramètres", r => r.params], ["mac", "MAC", r => r.mac], ["epochs", "Époques", r => r.config.epochs || 0],
-  ["acc", "Précision", r => r.acc == null ? -1 : r.acc], ["etat", "État", r => r.done ? 2 : r.arret ? 0 : 1], ["debut", "Lancé", r => r.debut]];
+  ["acc", "Précision", r => r.acc == null ? -1 : r.acc], ["lat", "Latence Pi", r => r.lat == null ? 1e9 : r.lat], ["etat", "État", r => r.done ? 2 : r.arret ? 0 : 1], ["debut", "Lancé", r => r.debut]];
+const heure = r => new Date(r.debut * 1000).toLocaleString("fr-FR", { hour: "2-digit", minute: "2-digit" });
 function renderTable() {
   document.getElementById("thead").innerHTML = "<tr>" + COLS.map(([k, t]) => `<th data-k="${k}">${t}${tri.k === k ? (tri.d > 0 ? " ▲" : " ▼") : ""}</th>`).join("") + "</tr>";
   const get = COLS.find(c => c[0] === tri.k)[2];
@@ -359,12 +374,12 @@ function renderTable() {
   document.getElementById("tbody").innerHTML = rows.map(r => `<tr data-id="${r.id}">
     <td><i class="dot" style="background:${color(r)}"></i> ${esc(r.groupe)}</td><td class="m">${r.id}</td><td class="m">${esc(archTxt(r))}</td>
     <td>${fmt(r.params)}</td><td>${court(r.mac)}</td><td>${r.ep}/${r.config.epochs || "?"}</td>
-    <td class="${r.done && r.acc >= 90 ? "ok" : ""}">${pct(r.acc)}</td><td>${r.done ? "terminé" : r.arret ? "interrompu" : "en cours"}</td>
-    <td>${new Date(r.debut * 1000).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</td></tr>`).join("");
+    <td class="${r.mes && r.acc >= 90 ? "ok" : ""}">${pct(r.acc)}${r.mes ? "" : " *"}</td><td>${r.lat == null ? "" : r.lat.toFixed(2).replace(".", ",") + " ms"}</td><td>${r.done ? "terminé" : r.arret ? "interrompu" : "en cours"}</td>
+    <td>${heure(r)}</td></tr>`).join("");
 }
 document.getElementById("thead").addEventListener("click", ev => {
   const th = ev.target.closest("th"); if (!th) return;
-  tri = { k: th.dataset.k, d: tri.k === th.dataset.k ? -tri.d : (["groupe", "id", "arch", "params", "mac"].includes(th.dataset.k) ? 1 : -1) };
+  tri = { k: th.dataset.k, d: tri.k === th.dataset.k ? -tri.d : (["groupe", "id", "arch", "params", "mac", "lat"].includes(th.dataset.k) ? 1 : -1) };
   renderTable(); show();
 });
 const tb = document.getElementById("tbody");
