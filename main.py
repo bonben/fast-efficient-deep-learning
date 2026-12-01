@@ -1,7 +1,7 @@
 """Train a ResNet on CIFAR-10, send the run to the results page of the class, export it to ONNX.
 
-First run (the group and the class code are remembered afterwards):
-    python3.11 main.py --group g1 --code CLASS_CODE
+First run (the class code is remembered afterwards; your group is the name of your machine):
+    python3.11 main.py --code CLASS_CODE
 
 Then:
     python3.11 main.py                                    (ResNet-8, widths 16-32-64)
@@ -133,7 +133,7 @@ def main(args):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(formatter_class=argparse.ArgumentDefaultsHelpFormatter)
-    parser.add_argument("--group", type=str, help="Your group name (asked once, then remembered)")
+    parser.add_argument("--group", type=str, help="Group name, remembered (default: the name of the machine of the first run)")
     parser.add_argument("--code", type=str, help="Class code given by the teacher (asked once, then remembered)")
     parser.add_argument("--note", type=str, default="", help="What this run tests, shown on the results page")
     parser.add_argument("-b", "--batch_size", type=int, default=128, help="Batch size")

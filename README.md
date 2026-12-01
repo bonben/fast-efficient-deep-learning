@@ -12,12 +12,12 @@ python3.11 -m pip install --user torchinfo onnx
 ```
 
 Launch a first training (a small ResNet-8, 30 epochs, about 3 seconds per epoch on the RTX 3060 of the room),
-with the name of your group and the class code given by the teacher:
+with the class code given by the teacher:
 ```bash
-python3.11 main.py --group YOUR_GROUP --code CLASS_CODE
+python3.11 main.py --code CLASS_CODE
 ```
-Both are remembered (in `.effdl.json`): afterwards, `python3.11 main.py` is enough. Keep the same group name all
-week, it is also your name on the leaderboard.
+The code is remembered (in `.effdl.json`): afterwards, `python3.11 main.py` is enough. Your group is named after
+your machine (`kaboul`, `herat`, ...): it is your name on the results page and on the leaderboard, all week.
 
 ### Page of the course
 

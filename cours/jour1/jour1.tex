@@ -91,12 +91,12 @@
 git clone https://github.com/bonben/fast-efficient-deep-learning.git
 cd fast-efficient-deep-learning
 python3.11 -m pip install --user torchinfo onnx
-python3.11 main.py --group GROUPE --code CODE
+python3.11 main.py --code CODE
 \end{lstlisting}
   \end{labbox}
   \begin{itemize}
     \item \texttt{python3.11}, pas \texttt{python3} (PyTorch trop ancien).
-    \item Nom du groupe et code de la classe sont retenus : ensuite, \texttt{python3.11 main.py} suffit.
+    \item Le code de la classe est retenu : ensuite, \texttt{python3.11 main.py} suffit. Le groupe porte le nom du poste.
     \item Sans autre argument : un ResNet-8, 30 époques de 3 s environ. Il apparaît sur la page Résultats.
   \end{itemize}
 \end{frame}

@@ -1,7 +1,7 @@
 """Sends each training run to the results page of the class (replaces Weights & Biases).
 
-Used by main.py. Nothing to install, no account: only the name of the group and the class code,
-asked once and remembered in .effdl.json next to this file.
+Used by main.py. Nothing to install, no account: only the class code, asked once and remembered in
+.effdl.json next to this file. The group is the name of the machine of the first run (or --group).
 
 If the server cannot be reached, the training goes on: the run is always written to runs/<id>.json.
 """
@@ -21,16 +21,17 @@ IDENTITY = os.path.join(HERE, ".effdl.json")
 
 
 def identity(group=None, code=None):
-    """Group and class code: from the arguments, else the environment, else .effdl.json. Remembered for next time."""
+    """Group and class code: from the arguments, else the environment, else .effdl.json. Remembered for next time.
+    Without any group name, the group is the name of the machine of the first run."""
     saved = {}
     if os.path.isfile(IDENTITY):
         with open(IDENTITY) as f:
             saved = json.load(f)
-    group = group or os.environ.get("EFFDL_GROUP") or saved.get("group")
+    group = group or os.environ.get("EFFDL_GROUP") or saved.get("group") or socket.gethostname().split(".")[0].lower()
     code = code or os.environ.get("EFFDL_CODE") or saved.get("code")
-    if not group or not code:
-        sys.exit("First run: give your group and the class code, they are remembered afterwards:\n"
-                 "  python3.11 main.py --group YOUR_GROUP --code CLASS_CODE")
+    if not code:
+        sys.exit("First run: give the class code, it is remembered afterwards:\n"
+                 "  python3.11 main.py --code CLASS_CODE")
     if (group, code) != (saved.get("group"), saved.get("code")):
         with open(IDENTITY, "w") as f:
             json.dump({"group": group, "code": code}, f)
@@ -71,7 +72,7 @@ class Run:
             except ValueError:
                 reason = f"HTTP {e.code}"
             sys.exit(f"The results server refused the run: {reason}\n"
-                     f"Check your group and class code (python3.11 main.py --group ... --code ...).")
+                     f"Check the class code (python3.11 main.py --code ...), or give a group name with --group.")
         except Exception as e:
             print(f"Results server unreachable ({type(e).__name__}): the run {self.id} stays local, in runs/.")
         os.makedirs(os.path.join(HERE, "runs"), exist_ok=True)
