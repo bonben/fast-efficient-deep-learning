@@ -28,6 +28,7 @@ header a { color: var(--p1); font-size: .95rem; }
 .legend .g { cursor: pointer; user-select: none; }
 .legend .g.off { opacity: .35; }
 .dot { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
+.sq { width: 9px; height: 13px; border-radius: 2px; display: inline-block; box-sizing: border-box; }
 .ring { width: 11px; height: 11px; border-radius: 50%; display: inline-block; border: 2px solid var(--muted); }
 .dash { width: 18px; height: 0; border-top: 2px dashed var(--muted); display: inline-block; }
 #chart svg { width: 100%; height: auto; display: block; }
@@ -41,6 +42,8 @@ button, select { font: inherit; color: var(--fg); background: var(--grid); borde
 .big .v { font-size: 1.5rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .big .l { font-size: .78rem; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
 .sec { font-size: .78rem; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; margin: 14px 0 6px; }
+#archinfo { font-size: .88rem; color: var(--muted); min-height: 1.4em; margin-top: 2px; } #archinfo.on { color: var(--fg); font-weight: 600; }
+#arch rect { cursor: default; } #arch rect:hover { filter: brightness(.85); }
 #arch { overflow-x: auto; } #arch svg { display: block; } #arch text { font-family: var(--sans); }
 .hp { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px 14px; font-size: .9rem; }
 .hp div { display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--grid); padding: 2px 0; }
@@ -247,48 +250,68 @@ document.getElementById("axe").addEventListener("change", ev => { axe = ev.targe
 
 // --- fiche de l'entraînement
 function layers(c) {
-  // Reconstruit les couches comme resnet.py : première convolution, blocs, couche dense.
+  // Reconstruit les couches comme resnet.py : première convolution, blocs résiduels, couche dense.
+  // Les couches du chemin principal portent le numéro de leur bloc (b) ; SC[b] décrit le raccourci du bloc.
   const B = c.blocks || [], Wd = c.widths || [], g = c.groups || 1, sep = !!c.separable;
-  if (!B.length || Wd.length !== B.length) return [];
-  let f = Wd[0], res = 32; const L = [{ t: "conv", cin: 3, cout: f, k: 3, s: 1, g: 1, res }];
-  const c3 = (a, b, s) => sep ? [{ t: "conv", cin: a, cout: a, k: 3, s, g: a, res }, { t: "conv", cin: a, cout: b, k: 1, s: 1, g: 1, res }]
-                              : [{ t: "conv", cin: a, cout: b, k: 3, s, g, res }];
+  if (!B.length || Wd.length !== B.length) return { L: [], SC: [] };
+  let f = Wd[0], res = 32, b = 0; const L = [{ t: "conv", cin: 3, cout: f, k: 3, s: 1, g: 1, res, b: -1 }], SC = [];
+  const c3 = (a, o, s) => sep ? [{ t: "conv", cin: a, cout: a, k: 3, s, g: a, res, b }, { t: "conv", cin: a, cout: o, k: 1, s: 1, g: 1, res, b }]
+                              : [{ t: "conv", cin: a, cout: o, k: 3, s, g, res, b }];
   B.forEach((n, i) => { for (let j = 0; j < n; j++) {
     const s = (i > 0 && j === 0) ? 2 : 1; if (s === 2) res /= 2;
     L.push(...c3(f, Wd[i], s), ...c3(Wd[i], Wd[i], 1));
-    if (s !== 1 || f !== Wd[i]) L.push({ t: "conv", cin: f, cout: Wd[i], k: 1, s, g: 1, res, sc: true });
-    f = Wd[i];
+    SC.push((s !== 1 || f !== Wd[i]) ? { conv: true, cin: f, cout: Wd[i], s } : { conv: false, cin: f });
+    f = Wd[i]; b++;
   } });
-  L.push({ t: "fc", cin: f, cout: 10 }); return L;
+  L.push({ t: "fc", cin: f, cout: 10, b: -1 }); return { L, SC };
 }
-function layersSVG(L) {
-  const maxC = Math.max(16, ...L.map(l => l.cout)), h0 = 96, bw = 9, gap = 3, cy = 12 + h0 / 2;
+function layersSVG(A) {
+  const L = A.L, SC = A.SC;
+  const maxC = Math.max(16, ...L.map(l => l.cout)), h0 = 90, bw = 9, gap = 3, top = 30, cy = top + h0 / 2;
   const hOf = c => 10 + (h0 - 10) * Math.sqrt(c / maxC);
-  let x = 4; const pos = []; let prev = null; const grp = [];
+  let x = 6; const pos = []; let prevB = null, prevRes = null; const grp = [];
   L.forEach((l, i) => {
     const res = l.t === "conv" ? l.res : "fc";
-    if (i > 0) x += res !== prev ? 14 : gap;
-    if (res !== prev) grp.push({ res, a: x, b: x + bw }); else grp[grp.length - 1].b = x + bw;
-    pos.push(x); x += bw; prev = res;
+    if (i > 0) x += l.b !== prevB ? 13 : gap;          // un espace entre deux blocs : c'est là que partent et arrivent les raccourcis
+    if (res !== prevRes) grp.push({ res, a: x, b: x + bw }); else grp[grp.length - 1].b = x + bw;
+    pos.push(x); x += bw; prevB = l.b; prevRes = res;
   });
-  const Wt = Math.max(x + 22, 120), Ht = h0 + 56, s = el("svg", { width: Wt, height: Ht, viewBox: `0 0 ${Wt} ${Ht}` });
-  s.append(el("line", { x1: 4, x2: x, y1: cy, y2: cy, stroke: css("--rule"), "stroke-width": 2 }));
+  const Wt = Math.max(x + 22, 120), Ht = top + h0 + 44, s = el("svg", { width: Wt, height: Ht, viewBox: `0 0 ${Wt} ${Ht}` });
+  s.append(el("line", { x1: 2, x2: x + 4, y1: cy, y2: cy, stroke: css("--rule"), "stroke-width": 2 }));
+  // raccourcis : un arc au-dessus de chaque bloc, de son entrée à sa sortie ; un carré vert s'il contient une convolution 1×1
+  SC.forEach((sc, b) => {
+    const idx = L.map((l, i) => l.b === b ? i : -1).filter(i => i >= 0);
+    const xa = pos[idx[0]] - 6.5, xb = pos[idx[idx.length - 1]] + bw + 6.5, ya = 9, mid = (xa + xb) / 2;
+    s.append(el("path", { d: `M${xa},${cy} V${ya + 5} Q${xa},${ya} ${xa + 5},${ya} H${xb - 5} Q${xb},${ya} ${xb},${ya + 5} V${cy}`, fill: "none", stroke: css("--p9"), "stroke-width": 1.5 }));
+    s.append(el("circle", { cx: xb, cy, r: 3, fill: css("--panel"), stroke: css("--p9"), "stroke-width": 1.5 }));
+    if (sc.conv) {
+      const r = el("rect", { x: mid - 4.5, y: ya - 6, width: 9, height: 12, rx: 2, fill: css("--p4"), stroke: sc.s > 1 ? css("--fg") : "none", "stroke-width": 1.5 });
+      r.dataset.t = `raccourci : conv 1×1, ${sc.cin} vers ${sc.cout}, stride ${sc.s}`; s.append(r);
+    }
+  });
   L.forEach((l, i) => {
     let fill = css("--p1");
     if (l.t === "fc") fill = css("--p8"); else if (l.g > 1 && l.g === l.cin) fill = css("--p2"); else if (l.g > 1) fill = css("--p10"); else if (l.k === 1) fill = css("--p4");
     const t = el("rect", { x: pos[i], y: cy - hOf(l.cout) / 2, width: bw, height: hOf(l.cout), rx: 2, fill, stroke: l.s > 1 ? css("--fg") : "none", "stroke-width": l.s > 1 ? 1.5 : 0 });
-    t.append(el("title", {}, l.t === "fc" ? `dense ${l.cin} vers ${l.cout}` :
-      `conv ${l.k}×${l.k}${l.g > 1 ? (l.g === l.cin ? " depthwise" : ", " + l.g + " groupes") : ""}, ${l.cin} vers ${l.cout}, stride ${l.s}${l.sc ? " (raccourci)" : ""}`));
+    t.dataset.t = l.t === "fc" ? `dense, ${l.cin} vers ${l.cout}` :
+      `conv ${l.k}×${l.k}${l.g > 1 ? (l.g === l.cin ? " depthwise" : ", " + l.g + " groupes") : ""}, ${l.cin} vers ${l.cout} feature maps, stride ${l.s}, sortie ${l.res}×${l.res}`;
     s.append(t);
   });
   grp.forEach(g => {
-    const mid = (g.a + g.b) / 2, n = L.filter(l => (l.t === "conv" ? l.res : "fc") === g.res);
-    s.append(el("path", { d: `M${g.a},${12 + h0 + 6} v4 H${g.b} v-4`, fill: "none", stroke: css("--muted") }));
-    const t = el("text", { x: mid, y: 12 + h0 + 24, "text-anchor": "middle", "font-size": 11 }, g.res === "fc" ? "dense" : `${g.res}×${g.res}`); t.style.fill = css("--fg"); s.append(t);
-    if (g.res !== "fc") { const t2 = el("text", { x: mid, y: 12 + h0 + 38, "text-anchor": "middle", "font-size": 10 }, `${Math.max(...n.map(l => l.cout))} f. maps`); t2.style.fill = css("--muted"); s.append(t2); }
+    const mid = (g.a + g.b) / 2, n = L.filter(l => (l.t === "conv" ? l.res : "fc") === g.res), yb = top + h0 + 6;
+    s.append(el("path", { d: `M${g.a},${yb} v4 H${g.b} v-4`, fill: "none", stroke: css("--muted") }));
+    const t = el("text", { x: mid, y: yb + 18, "text-anchor": "middle", "font-size": 11 }, g.res === "fc" ? "dense" : `${g.res}×${g.res}`); t.style.fill = css("--fg"); s.append(t);
+    if (g.res !== "fc") { const t2 = el("text", { x: mid, y: yb + 32, "text-anchor": "middle", "font-size": 10 }, `${Math.max(...n.map(l => l.cout))} f. maps`); t2.style.fill = css("--muted"); s.append(t2); }
   });
   return s;
 }
+const ARCH_AIDE = "Survoler une barre pour le détail de la couche.";
+const ARCH_LEGENDE = `<div class="legend" style="margin-top:6px">
+  <span><i class="sq" style="background:var(--p1)"></i>conv 3×3</span><span><i class="sq" style="background:var(--p10)"></i>conv 3×3 groupée</span>
+  <span><i class="sq" style="background:var(--p2)"></i>conv 3×3 depthwise</span><span><i class="sq" style="background:var(--p4)"></i>conv 1×1</span>
+  <span><i class="sq" style="background:var(--p8)"></i>dense</span><span><i class="sq" style="background:none;border:1.5px solid var(--fg)"></i>contour noir : stride 2</span>
+  <span><i style="display:inline-block;width:18px;height:8px;border:1.5px solid var(--p9);border-bottom:none;border-radius:5px 5px 0 0"></i>raccourci d'un bloc résiduel (carré vert : avec conv 1×1)</span>
+  <span>hauteur d'une barre : nombre de feature maps en sortie</span></div>`;
 function curveSVG(r, iTrain, iTest, opt) {
   // opt : {titre, pct, seuil}. Trait plein : test. Tirets : entraînement.
   const Wc = 300, Hc = 150, m = { l: 34, r: 8, t: 16, b: 20 }, h = r.hist, E = Math.max(r.config.epochs || 1, h.length);
@@ -348,8 +371,8 @@ function show() {
     : `<div class="note">${r.pi ? (r.pi.etat === "failed" ? "Dépôt refusé ou mesure en échec." : "Déposé, mesure en attente.") : (r.done ? `Pas encore mesuré. Pour le déposer : <span class="code" style="display:inline;padding:2px 6px">python3.11 submit.py ${r.id}.onnx</span>` : "Entraînement en cours.")}</div>`}
     <div class="sec">Courbes <span style="text-transform:none;letter-spacing:0">(trait plein : test ; tirets : entraînement)</span></div>
     <div class="curves"><div id="cAcc"></div><div id="cLoss"></div></div>
-    <div class="sec">Architecture <span style="text-transform:none;letter-spacing:0">(une barre par couche ; survoler pour le détail)</span></div>
-    <div id="arch"></div>
+    <div class="sec">Architecture <span style="text-transform:none;letter-spacing:0">(une barre par couche, de l'entrée à la sortie)</span></div>
+    <div id="arch"></div><div id="archinfo">${ARCH_AIDE}</div>${ARCH_LEGENDE}
     <div class="sec">Hyperparamètres <span style="text-transform:none;letter-spacing:0">(en rouge : différent du défaut)</span></div>
     <div class="hp">${hp.map(([k, v, key]) => `<div><span class="k">${k}</span><span class="v${diff(key, v) ? " diff" : ""}">${esc(v)}</span></div>`).join("")}</div>
     <div class="sec">Commande</div>
@@ -359,7 +382,12 @@ function show() {
     document.getElementById("cAcc").append(curveSVG(r, 3, 4, { titre: "Précision (%)", pct: true }));
     document.getElementById("cLoss").append(curveSVG(r, 1, 2, { titre: "Perte", pct: false }));
   }
-  if (L.length) document.getElementById("arch").append(layersSVG(L));
+  if (L.L.length) {
+    const a = document.getElementById("arch"), info = document.getElementById("archinfo");
+    a.append(layersSVG(L));
+    a.addEventListener("mouseover", ev => { const t = ev.target.dataset && ev.target.dataset.t; info.textContent = t || ARCH_AIDE; info.classList.toggle("on", !!t); });
+    a.addEventListener("mouseleave", () => { info.textContent = ARCH_AIDE; info.classList.remove("on"); });
+  }
 }
 
 // --- tableau
