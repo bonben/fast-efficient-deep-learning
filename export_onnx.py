@@ -17,7 +17,7 @@ import sys
 import onnx
 import torch
 
-from resnet import ResNet, add_model_args, build_model
+from resnet import add_model_args, load_model
 
 
 @contextlib.contextmanager
@@ -87,11 +87,5 @@ if __name__ == "__main__":
     parser.add_argument("-o", "--output", default="trained-model.onnx", help="ONNX file to write")
     args = parser.parse_args()
 
-    checkpoint = torch.load(args.checkpoint, map_location="cpu")
-    if "config" in checkpoint:  # written by main.py: architecture + weights
-        model = ResNet(**checkpoint["config"])
-        checkpoint = checkpoint["state_dict"]
-    else:
-        model = build_model(args)
-    model.load_state_dict(checkpoint)
+    model = load_model(args.checkpoint, args)  # architecture + weights; the arguments are only used for an old checkpoint
     export(model, args.output)

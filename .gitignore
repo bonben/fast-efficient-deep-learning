@@ -6,3 +6,6 @@ datasets/
 *.onnx
 *.onnx.data
 wandb/
+cours/jour2/scripts/out/
+cours/jour2/scripts/pylib/
+cours/jour2/scripts/*.log

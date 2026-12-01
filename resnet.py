@@ -18,7 +18,11 @@ Depth of the network (convolutions on the main path + the dense layer): 2 * sum(
     ResNet(blocks=[2, 2, 2], widths=[64], groups=4)  grouped convolutions
     ResNet(blocks=[2, 2, 2], widths=[64], separable=True)
     ResNet(blocks=[1, 2, 1], widths=[24, 40, 96])    any combination
+
+A fifth argument, inner, is only written by prune.py: the number of feature maps between the two
+convolutions of each block (one value per block), when filters have been removed there.
 """
+import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
@@ -38,11 +42,12 @@ def conv3x3(f_in, f_out, stride=1, groups=1, separable=False):
 class Block(nn.Module):
     """Residual block: two 3x3 convolutions and a shortcut."""
 
-    def __init__(self, f_in, f_out, stride=1, groups=1, separable=False):
+    def __init__(self, f_in, f_out, stride=1, groups=1, separable=False, f_inner=None):
         super().__init__()
-        self.conv1 = conv3x3(f_in, f_out, stride, groups, separable)
-        self.bn1 = nn.BatchNorm2d(f_out)
-        self.conv2 = conv3x3(f_out, f_out, 1, groups, separable)
+        f_inner = f_inner or f_out  # feature maps between the two convolutions (fewer after structured pruning)
+        self.conv1 = conv3x3(f_in, f_inner, stride, groups, separable)
+        self.bn1 = nn.BatchNorm2d(f_inner)
+        self.conv2 = conv3x3(f_inner, f_out, 1, groups, separable)
         self.bn2 = nn.BatchNorm2d(f_out)
         # When the resolution or the number of feature maps changes, the shortcut must
         # produce the same shape as the main path: 1x1 convolution.
@@ -61,7 +66,7 @@ class Block(nn.Module):
 
 class ResNet(nn.Module):
 
-    def __init__(self, blocks=(1, 1, 1), widths=(16, 32, 64), groups=1, separable=False, num_classes=10):
+    def __init__(self, blocks=(1, 1, 1), widths=(16, 32, 64), groups=1, separable=False, num_classes=10, inner=None):
         super().__init__()
         blocks, widths = list(blocks), list(widths)
         if len(widths) == 1:  # a single width: doubled at every stage
@@ -69,6 +74,11 @@ class ResNet(nn.Module):
         if len(widths) != len(blocks):
             raise ValueError(f"{len(blocks)} stages in blocks={blocks} but {len(widths)} widths={widths}")
         self.config = dict(blocks=blocks, widths=widths, groups=groups, separable=separable)
+        if inner is not None:  # written by prune.py --structured
+            inner = list(inner)
+            if len(inner) != sum(blocks):
+                raise ValueError(f"{sum(blocks)} blocks but {len(inner)} values in inner={inner}")
+            self.config["inner"] = inner
 
         # First convolution: always standard (3 input feature maps only).
         self.conv1 = nn.Conv2d(3, widths[0], 3, padding=1, bias=False)
@@ -77,7 +87,8 @@ class ResNet(nn.Module):
         for stage, (n, f_out) in enumerate(zip(blocks, widths)):
             for i in range(n):
                 stride = 2 if stage > 0 and i == 0 else 1  # the first block of a stage halves the resolution
-                layers.append(Block(f_in, f_out, stride, groups, separable))
+                f_inner = inner[len(layers)] if inner else None
+                layers.append(Block(f_in, f_out, stride, groups, separable, f_inner))
                 f_in = f_out
         self.blocks = nn.Sequential(*layers)
         self.linear = nn.Linear(f_in, num_classes)
@@ -102,3 +113,19 @@ def add_model_args(parser):
 def build_model(args):
     """The model described by the arguments of add_model_args()."""
     return ResNet(args.blocks, args.widths, args.groups, args.separable)
+
+
+
+def load_model(path, args=None):
+    """The model stored in a checkpoint written by main.py or prune.py: {"config": ..., "state_dict": ...}.
+    For an old checkpoint (weights only), the architecture comes from the arguments of add_model_args()."""
+    checkpoint = torch.load(path, map_location="cpu", weights_only=True)
+    if "config" in checkpoint:
+        model = ResNet(**checkpoint["config"])
+        checkpoint = checkpoint["state_dict"]
+    elif args is not None:
+        model = build_model(args)
+    else:
+        raise SystemExit(f"{path} holds weights only, without the architecture: use a checkpoint written by main.py")
+    model.load_state_dict(checkpoint)
+    return model
