@@ -832,6 +832,29 @@ python3.11 main.py --blocks 2 2 2 2 --widths 64 --export_only
 \end{frame}
 
 \begin{frame}
+  \frametitle{Score de la classe}
+  \begin{textfig}[0.5]
+    Une note commune, calculée sur le plus petit réseau à 90\,\% :
+    \[ \text{score} = 18 \times \frac{\ln (P_0 / P)}{\ln (P_0 / P_{\text{réf}})} \]
+    \begin{itemize}
+      \item $P$ : nombre de paramètres du réseau retenu.
+      \item $P_0 = 2\,775\,434$ (ResNet-14, largeur 64), $P_{\text{réf}} = 25\,322$.
+    \end{itemize}
+  \nextcol
+    \begin{comparetable}[\small]{r r}
+      \thead{Paramètres} & \thead{Score} \\
+      \midrule
+      2,78 M & 0 \\ \rowrule
+      200 k & 10,1 \\ \rowrule
+      78 k & 13,7 \\ \rowrule
+      25 k & 18 \\ \rowrule
+      15 k & 20 \\
+    \end{comparetable}
+  \end{textfig}
+  \aside{Diviser la taille par deux rapporte 2,7 points. Score borné entre 0 et 20.}
+\end{frame}
+
+\begin{frame}
   \frametitle{Leviers disponibles aujourd'hui}
   \begin{comparetable}[\small]{l L L}
     \thead{Levier} & \thead{Où} & \thead{Effet attendu} \\
