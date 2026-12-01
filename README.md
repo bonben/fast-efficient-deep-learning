@@ -41,8 +41,8 @@ Each run is also written to `runs/RUN_ID.json`; if the results server cannot be 
 |---|---|---|
 | `--blocks` | residual blocks in each stage | `1 1 1` |
 | `--widths` | feature maps of each stage (a single value is doubled at every stage) | `16` |
-| `--groups` | groups of the 3x3 convolutions of the blocks | `1` |
-| `--separable` | depthwise separable convolutions (3x3 depthwise + 1x1) in the blocks | off |
+| `--groups` | groups of the 3x3 convolutions of the blocks; one value, or one per stage (`1 4 4`) | `1` |
+| `--separable` | depthwise separable convolutions (3x3 depthwise + 1x1) in the blocks; alone for the whole network, or one 0/1 per stage (`0 1 1`) | off |
 
 The first stage works at 32x32, every following stage divides the resolution by 2.
 
@@ -53,6 +53,7 @@ python3.11 main.py --blocks 2 2 2 2 --widths 64      # ResNet-18
 python3.11 main.py --blocks 1 2 1 --widths 24 40 96  # any combination
 python3.11 main.py --blocks 2 2 2 --widths 64 --groups 4
 python3.11 main.py --blocks 2 2 2 --widths 64 --separable
+python3.11 main.py --blocks 2 2 2 --widths 64 --separable 0 1 1   # standard first stage, then separable
 ```
 `--export_only` prints the number of parameters and writes `architecture.onnx` without training.
 

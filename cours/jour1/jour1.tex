@@ -751,13 +751,13 @@ for epoch in range(epochs):
     \midrule
     \texttt{-{}-blocks} & \texttt{1 1 1} & blocs par étage ; autant d'étages que de valeurs \\ \rowrule
     \texttt{-{}-widths} & \texttt{16} & feature maps par étage ; une valeur seule double à chaque étage \\ \rowrule
-    \texttt{-{}-groups} & \texttt{1} & groupes des convolutions 3\x{}3 des blocs (factorisation) \\ \rowrule
-    \texttt{-{}-separable} & non & convolutions séparables dans les blocs (factorisation) \\
+    \texttt{-{}-groups} & \texttt{1} & groupes des convolutions 3\x{}3 ; une valeur, ou une par étage \\ \rowrule
+    \texttt{-{}-separable} & non & convolutions séparables ; partout, ou 0/1 par étage \\
   \end{comparetable}
 \begin{lstlisting}[style=sh]
 python3.11 main.py                             # ResNet-8
 python3.11 main.py --blocks 2 2 2 --widths 64  # ResNet-14
-python3.11 main.py --blocks 2 2 2 2 --widths 64 --export_only
+python3.11 main.py --blocks 2 2 2 --widths 64 --separable 0 1 1  # mixte
 \end{lstlisting}
   \aside{\texttt{-{}-export\_only} : paramètres, MAC et \texttt{architecture.onnx}, sans entraîner.}
 \end{frame}

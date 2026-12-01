@@ -8,6 +8,7 @@ The whole architecture is described by four arguments:
     groups      groups of the 3x3 convolutions of the blocks (1: standard convolution)
     separable   replace each 3x3 convolution of the blocks by a depthwise 3x3 convolution
                 followed by a 1x1 convolution
+                (groups and separable: a single value for the whole network, or one value per stage)
 
 The first stage keeps the 32x32 resolution, every following stage divides it by 2.
 Depth of the network (convolutions on the main path + the dense layer): 2 * sum(blocks) + 2.
@@ -17,6 +18,8 @@ Depth of the network (convolutions on the main path + the dense layer): 2 * sum(
     ResNet(blocks=[2, 2, 2, 2], widths=[64])         ResNet-18
     ResNet(blocks=[2, 2, 2], widths=[64], groups=4)  grouped convolutions
     ResNet(blocks=[2, 2, 2], widths=[64], separable=True)
+    ResNet(blocks=[2, 2, 2], widths=[64], separable=[0, 1, 1])   standard first stage, then separable
+    ResNet(blocks=[2, 2, 2], widths=[64], groups=[1, 4, 4])
     ResNet(blocks=[1, 2, 1], widths=[24, 40, 96])    any combination
 
 A fifth argument, inner, is only written by prune.py: the number of feature maps between the two
@@ -64,6 +67,16 @@ class Block(nn.Module):
         return F.relu(out + self.shortcut(x))
 
 
+def per_stage(value, stages, name, kind):
+    """One value per stage, from a single value or from a list of `stages` values."""
+    values = list(value) if isinstance(value, (list, tuple)) else [value]
+    if len(values) == 1:
+        values = values * stages
+    if len(values) != stages:
+        raise ValueError(f"{name}={value}: give a single value or one value per stage ({stages} stages)")
+    return [kind(v) for v in values]
+
+
 class ResNet(nn.Module):
 
     def __init__(self, blocks=(1, 1, 1), widths=(16, 32, 64), groups=1, separable=False, num_classes=10, inner=None):
@@ -73,7 +86,12 @@ class ResNet(nn.Module):
             widths = [widths[0] * 2 ** i for i in range(len(blocks))]
         if len(widths) != len(blocks):
             raise ValueError(f"{len(blocks)} stages in blocks={blocks} but {len(widths)} widths={widths}")
-        self.config = dict(blocks=blocks, widths=widths, groups=groups, separable=separable)
+        groups = per_stage(groups, len(blocks), "groups", int)
+        separable = per_stage(separable, len(blocks), "separable", bool)
+        # A single value when the whole network is the same, a list (one value per stage) otherwise.
+        self.config = dict(blocks=blocks, widths=widths,
+                           groups=groups[0] if len(set(groups)) == 1 else groups,
+                           separable=separable[0] if len(set(separable)) == 1 else separable)
         if inner is not None:  # written by prune.py --structured
             inner = list(inner)
             if len(inner) != sum(blocks):
@@ -88,7 +106,7 @@ class ResNet(nn.Module):
             for i in range(n):
                 stride = 2 if stage > 0 and i == 0 else 1  # the first block of a stage halves the resolution
                 f_inner = inner[len(layers)] if inner else None
-                layers.append(Block(f_in, f_out, stride, groups, separable, f_inner))
+                layers.append(Block(f_in, f_out, stride, groups[stage], separable[stage], f_inner))
                 f_in = f_out
         self.blocks = nn.Sequential(*layers)
         self.linear = nn.Linear(f_in, num_classes)
@@ -105,14 +123,16 @@ def add_model_args(parser):
     parser.add_argument("--blocks", type=int, nargs="+", default=[1, 1, 1], help="Residual blocks per stage")
     parser.add_argument("--widths", type=int, nargs="+", default=[16],
                         help="Feature maps per stage (a single value is doubled at every stage)")
-    parser.add_argument("--groups", type=int, default=1, help="Groups of the 3x3 convolutions of the blocks")
-    parser.add_argument("--separable", action="store_true",
-                        help="Depthwise separable convolutions (3x3 depthwise + 1x1) in the blocks")
+    parser.add_argument("--groups", type=int, nargs="+", default=[1],
+                        help="Groups of the 3x3 convolutions of the blocks (one value, or one per stage: 1 4 4)")
+    parser.add_argument("--separable", type=int, nargs="*", choices=[0, 1], default=[0],
+                        help="Depthwise separable convolutions (3x3 depthwise + 1x1) in the blocks: "
+                             "alone for the whole network, or one 0/1 per stage (0 1 1)")
 
 
 def build_model(args):
     """The model described by the arguments of add_model_args()."""
-    return ResNet(args.blocks, args.widths, args.groups, args.separable)
+    return ResNet(args.blocks, args.widths, args.groups, args.separable or [1])  # --separable alone: everywhere
 
 
 

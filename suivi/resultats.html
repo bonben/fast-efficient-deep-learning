@@ -111,7 +111,12 @@ const byId = id => RUNS.find(r => r.id === id) || null;
 const color = r => css(PAL[groups.indexOf(r.groupe) % PAL.length]);
 const visibles = () => RUNS.filter(r => !off.has(r.groupe) && r.acc != null && r[axe] > 0);
 const nomArch = r => { const c = r.config, b = c.blocks || []; return "ResNet-" + (2 * b.reduce((a, x) => a + x, 0) + 2); };
-const archTxt = r => { const c = r.config; return (c.blocks || []).join(" ") + " / " + (c.widths || []).join(" ") + (c.groups > 1 ? " / g" + c.groups : "") + (c.separable ? " / sép." : ""); };
+// groupes et séparable : une valeur pour tout le réseau, ou une liste (une valeur par étage)
+const parEtage = (v, n, def) => Array.isArray(v) ? v : Array(n).fill(v == null ? def : v);
+const grpTxt = c => Array.isArray(c.groups) ? c.groups.join(" ") : (c.groups || 1);
+const sepTxt = c => Array.isArray(c.separable) ? c.separable.map(v => v ? 1 : 0).join(" ") : (c.separable ? "oui" : "non");
+const aGroupes = c => parEtage(c.groups, 1, 1).some(g => g > 1), aSep = c => parEtage(c.separable, 1, false).some(Boolean);
+const archTxt = r => { const c = r.config; return (c.blocks || []).join(" ") + " / " + (c.widths || []).join(" ") + (aGroupes(c) ? " / g" + grpTxt(c) : "") + (aSep(c) ? " / sép." + (Array.isArray(c.separable) ? " " + sepTxt(c) : "") : ""); };
 
 function prepare(d) {
   NOW = d.maintenant; BANC = d.banc || "";
@@ -252,14 +257,15 @@ document.getElementById("axe").addEventListener("change", ev => { axe = ev.targe
 function layers(c) {
   // Reconstruit les couches comme resnet.py : première convolution, blocs résiduels, couche dense.
   // Les couches du chemin principal portent le numéro de leur bloc (b) ; SC[b] décrit le raccourci du bloc.
-  const B = c.blocks || [], Wd = c.widths || [], g = c.groups || 1, sep = !!c.separable;
+  const B = c.blocks || [], Wd = c.widths || [], G = parEtage(c.groups, B.length, 1), S = parEtage(c.separable, B.length, false), In = c.inner || [];
   if (!B.length || Wd.length !== B.length) return { L: [], SC: [] };
   let f = Wd[0], res = 32, b = 0; const L = [{ t: "conv", cin: 3, cout: f, k: 3, s: 1, g: 1, res, b: -1 }], SC = [];
-  const c3 = (a, o, s) => sep ? [{ t: "conv", cin: a, cout: a, k: 3, s, g: a, res, b }, { t: "conv", cin: a, cout: o, k: 1, s: 1, g: 1, res, b }]
-                              : [{ t: "conv", cin: a, cout: o, k: 3, s, g, res, b }];
+  const c3 = (a, o, s, i) => S[i] ? [{ t: "conv", cin: a, cout: a, k: 3, s, g: a, res, b }, { t: "conv", cin: a, cout: o, k: 1, s: 1, g: 1, res, b }]
+                                  : [{ t: "conv", cin: a, cout: o, k: 3, s, g: G[i] || 1, res, b }];
   B.forEach((n, i) => { for (let j = 0; j < n; j++) {
     const s = (i > 0 && j === 0) ? 2 : 1; if (s === 2) res /= 2;
-    L.push(...c3(f, Wd[i], s), ...c3(Wd[i], Wd[i], 1));
+    const mid = In[b] || Wd[i];                        // moins de feature maps entre les deux convolutions après un élagage de filtres
+    L.push(...c3(f, mid, s, i), ...c3(mid, Wd[i], 1, i));
     SC.push((s !== 1 || f !== Wd[i]) ? { conv: true, cin: f, cout: Wd[i], s } : { conv: false, cin: f });
     f = Wd[i]; b++;
   } });
@@ -348,12 +354,12 @@ function show() {
   const etat = r.done ? "terminé" : r.arret ? `interrompu à l'époque ${r.ep}` : `en cours, époque ${r.ep} sur ${c.epochs}`;
   const hp = [["époques", c.epochs, "epochs"], ["lot", c.batch_size, "batch_size"], ["pas d'apprentissage", c.learning_rate, "learning_rate"],
     ["momentum", c.momentum, "momentum"], ["weight decay", c.weight_decay, "weight_decay"], ["mixup", c.mixup ? "oui" : "non", null],
-    ["blocs", (c.blocks || []).join(" "), null], ["largeurs", (c.widths || []).join(" "), null], ["groupes", c.groups, null], ["séparable", c.separable ? "oui" : "non", null]];
+    ["blocs", (c.blocks || []).join(" "), null], ["largeurs", (c.widths || []).join(" "), null], ["groupes", grpTxt(c), null], ["séparable", sepTxt(c), null]];
   const diff = (key, v) => key && DEF[key] !== undefined && String(DEF[key]) !== String(v);
   const last = r.hist[r.hist.length - 1];
   d.innerHTML = `
     <h2>${esc(r.groupe)} · ${r.id}</h2>
-    <div class="note">${nomArch(r)}${c.groups > 1 ? ", convolutions groupées" : ""}${c.separable ? ", convolutions séparables" : ""} · ${etat}${b && b.id === r.id ? ` · <span class="ok">plus petit réseau mesuré à 90 %</span>` : ""}${r.modifie ? " · code modifié" : ""}</div>
+    <div class="note">${nomArch(r)}${aGroupes(c) ? ", convolutions groupées" : ""}${aSep(c) ? ", convolutions séparables" : ""} · ${etat}${b && b.id === r.id ? ` · <span class="ok">plus petit réseau mesuré à 90 %</span>` : ""}${r.modifie ? " · code modifié" : ""}</div>
     ${r.note ? `<div class="note">Note : ${esc(r.note)}</div>` : ""}
     <div class="big">
       <div><span class="v">${fmt(r.params)}</span><span class="l">paramètres</span></div>

@@ -9,7 +9,7 @@
       flou/Flou/{GaussianBlur},
       effacement/Effacement/{RandomErasing}} {
     \pgfmathsetmacro{\px}{36*mod(\i,4)}
-    \pgfmathsetmacro{\py}{-27.5*int(\i/4)}
+    \pgfmathsetmacro{\py}{-26.6*int(\i/4)}
     \node[img] at (\px,\py) {\includegraphics[width=17.5mm]{fig/photos/aug_\f.jpg}};
     \node[lbl, font=\scriptsize\bfseries] at (\px,\py-10.8) {\t};
     \node[lbl, font=\tiny\ttfamily] at (\px,\py-13.6) {\c};
