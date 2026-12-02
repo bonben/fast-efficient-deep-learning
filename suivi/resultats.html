@@ -135,16 +135,19 @@ function prepare(d) {
   groups = [...new Set(RUNS.map(r => r.groupe))].sort((a, b) => a.localeCompare(b, "fr"));
 }
 function best() {
-  const ok = RUNS.filter(r => r.mes && r.acc >= 90 && r.params > 0).sort((a, b) => a.params - b.params);
+  // défi : précision de test à la dernière époque d'un entraînement terminé, déposé sur la carte ou non
+  const ok = RUNS.filter(r => r.done && r.accTrain >= 90 && r.params > 0).sort((a, b) => a.params - b.params);
   return ok[0] || null;
 }
+// score de la classe : 0 pour le réseau fourni (ResNet-14 largeur 64), 18 pour la référence, échelle logarithmique
+const score = p => Math.max(0, Math.min(20, 18 * Math.log(2775434 / p) / Math.log(2775434 / 25322)));
 function renderStats() {
   const b = best(), run = RUNS.filter(r => !r.done && !r.arret).length;
   document.getElementById("stats").innerHTML =
     `<span><b>${RUNS.length}</b> entraînements</span><span><b>${groups.length}</b> groupes</span>` +
     (run ? `<span><b>${run}</b> en cours</span>` : "") +
     `<span><b>${RUNS.filter(r => r.mes).length}</b> sur la Raspberry Pi</span>` +
-    (b ? `<span>plus petit réseau mesuré à 90 % : <b>${fmt(b.params)}</b> paramètres, <b>${pct(b.acc)}</b> (${esc(b.groupe)})</span>` : `<span>aucun réseau mesuré à 90 % pour l'instant</span>`);
+    (b ? `<span>plus petit réseau à 90 % : <b>${fmt(b.params)}</b> paramètres, <b>${pct(b.accTrain)}</b> (${esc(b.groupe)})</span><span>score de la classe : <b>${score(b.params).toFixed(1).replace(".", ",")}</b> / 20</span>` : `<span>aucun réseau à 90 % pour l'instant</span>`);
   document.getElementById("legend").innerHTML =
     groups.map(g => `<span class="g${off.has(g) ? " off" : ""}" data-g="${esc(g)}"><i class="dot" style="background:${css(PAL[groups.indexOf(g) % PAL.length])}"></i>${esc(g)}</span>`).join("") +
     `<span><i class="dot" style="background:var(--muted)"></i>mesuré sur la Raspberry Pi</span><span><i class="ring"></i>entraîné, pas encore mesuré</span><span><i class="ring" style="border-style:dotted"></i>en cours</span><span><i class="dash"></i>seuil 90 %</span>`;
@@ -359,7 +362,7 @@ function show() {
   const last = r.hist[r.hist.length - 1];
   d.innerHTML = `
     <h2>${esc(r.groupe)} · ${r.id} <button id="suppr" style="float:right;font-size:.8rem;font-weight:400">Supprimer</button></h2>
-    <div class="note">${nomArch(r)}${aGroupes(c) ? ", convolutions groupées" : ""}${aSep(c) ? ", convolutions séparables" : ""} · ${etat}${b && b.id === r.id ? ` · <span class="ok">plus petit réseau mesuré à 90 %</span>` : ""}${r.modifie ? " · code modifié" : ""}</div>
+    <div class="note">${nomArch(r)}${aGroupes(c) ? ", convolutions groupées" : ""}${aSep(c) ? ", convolutions séparables" : ""} · ${etat}${b && b.id === r.id ? ` · <span class="ok">plus petit réseau à 90 %</span>` : ""}${r.modifie ? " · code modifié" : ""}</div>
     ${r.note ? `<div class="note">Note : ${esc(r.note)}</div>` : ""}
     <div class="big">
       <div><span class="v">${fmt(r.params)}</span><span class="l">paramètres</span></div>
@@ -423,7 +426,7 @@ function renderTable() {
   document.getElementById("tbody").innerHTML = rows.map(r => `<tr data-id="${r.id}">
     <td><i class="dot" style="background:${color(r)}"></i> ${esc(r.groupe)}</td><td class="m">${r.id}</td><td class="m">${esc(archTxt(r))}</td>
     <td>${fmt(r.params)}</td><td>${court(r.mac)}</td><td>${r.ep}/${r.config.epochs || "?"}</td>
-    <td class="${r.mes && r.acc >= 90 ? "ok" : ""}">${pct(r.acc)}${r.mes ? "" : " *"}</td><td>${r.lat == null ? "" : r.lat.toFixed(2).replace(".", ",") + " ms"}</td><td>${r.done ? "terminé" : r.arret ? "interrompu" : "en cours"}</td>
+    <td class="${r.done && r.accTrain >= 90 ? "ok" : ""}">${pct(r.acc)}${r.mes ? "" : " *"}</td><td>${r.lat == null ? "" : r.lat.toFixed(2).replace(".", ",") + " ms"}</td><td>${r.done ? "terminé" : r.arret ? "interrompu" : "en cours"}</td>
     <td>${heure(r)}</td></tr>`).join("");
 }
 document.getElementById("thead").addEventListener("click", ev => {
