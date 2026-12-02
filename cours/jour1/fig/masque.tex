@@ -1,0 +1,13 @@
+% Apprentissage masque : 75 % des patchs caches, le reseau reconstruit l'image
+\begin{tikzpicture}[x=1mm, y=1mm, img/.style={inner sep=0pt, outer sep=0pt, draw=markdark, line width=0.3pt},
+    every node/.append style={font=\footnotesize}]
+  \node[img, anchor=south west] (m) at (0,0) {\includegraphics[width=18mm]{fig/photos/aug_original.jpg}};
+  \foreach \i/\j in {0/0,0/2,0/3,1/0,1/1,1/2,2/1,2/2,2/3,3/0,3/1,3/3} {
+    \fill[white, draw=markdark, line width=0.2pt] (4.5*\i,4.5*\j) rectangle ++(4.5,4.5);
+  }
+  \node[hw, minimum width=24mm, minimum height=8mm] (f) at (40,9) {réseau};
+  \node[img, anchor=south west] (r) at (62,0) {\includegraphics[width=18mm]{fig/photos/aug_original.jpg}};
+  \draw[arr] (18.5,9) -- (f); \draw[arr] (f) -- (61.5,9);
+  \node[lbl] at (9,-3) {12 patchs sur 16 cachés};
+  \node[lbl] at (71,-3) {image reconstruite};
+\end{tikzpicture}

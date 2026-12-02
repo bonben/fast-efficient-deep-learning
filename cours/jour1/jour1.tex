@@ -1199,6 +1199,47 @@ python3.11 submit.py RUN.onnx
   \end{itemize}
 \end{frame}
 
+\begin{frame}
+  \frametitle{Apprentissage sans étiquettes}
+  \begin{itemize}
+    \item Étiqueter coûte cher : CIFAR-10 compte 60\,000 images étiquetées, des milliards d'images ne le sont pas.
+    \item \textbf{Apprentissage auto-supervisé} : la supervision est fabriquée à partir des données elles-mêmes, par une \textbf{tâche prétexte}.
+    \item Le réseau apprend des représentations générales, adaptées ensuite à la tâche visée avec \textbf{peu} d'étiquettes.
+  \end{itemize}
+  \gap
+  \begin{infobox}{Deux familles}
+    \textbf{Contrastive} : reconnaître deux versions de la même image.\\
+    \textbf{Masquée} : reconstruire ce qui a été caché.
+  \end{infobox}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Apprentissage contrastif : SimCLR}
+  \begin{figtext}[0.55][c]
+    \input{fig/contrastif.tex}
+  \nextcol
+    \begin{itemize}
+      \item Deux augmentations $t$ et $t'$ de la même image.
+      \item Leurs représentations doivent être \textbf{proches}, et \textbf{éloignées} de celles des autres images du lot.
+      \item Aucune étiquette : l'augmentation devient le signal d'apprentissage.
+      \item Les plus utiles : recadrage et couleurs.
+    \end{itemize}
+  \end{figtext}
+  \source{Chen et al., A Simple Framework for Contrastive Learning of Visual Representations, ICML 2020.}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Apprentissage masqué et modèles de fondation}
+  \centering
+  \input{fig/masque.tex}
+  \raggedright
+  \begin{itemize}
+    \item \textbf{MAE} (He et al., 2022) : 75\,\% des patchs cachés, à reconstruire. Même idée que BERT pour le texte.
+    \item \textbf{Modèles de fondation} (DINO, CLIP) : un grand réseau pré-entraîné ainsi, puis adapté à de nombreuses tâches.
+  \end{itemize}
+  \aside{Ces modèles sont très grands : les faire tenir sur une cible embarquée est l'objet de ce cours.}
+\end{frame}
+
 % ===========================================================================
 \section{Factorisation}
 

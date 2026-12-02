@@ -1,0 +1,18 @@
+% Apprentissage contrastif : deux vues augmentees de la meme image, representations rapprochees
+\begin{tikzpicture}[x=1mm, y=1mm, img/.style={inner sep=0pt, outer sep=0pt, draw=markdark, line width=0.3pt},
+    every node/.append style={font=\footnotesize}]
+  \node[img] (x) at (0,0) {\includegraphics[width=13mm]{fig/photos/aug_original.jpg}};
+  \node[img] (a) at (-15,-18) {\includegraphics[width=13mm]{fig/photos/aug_echelle.jpg}};
+  \node[img] (b) at (15,-18) {\includegraphics[width=13mm]{fig/photos/aug_jitter.jpg}};
+  \node[hw, minimum width=16mm, minimum height=5mm] (fa) at (-15,-32) {réseau $f$};
+  \node[hw, minimum width=16mm, minimum height=5mm] (fb) at (15,-32) {réseau $f$};
+  \node[box, minimum width=9mm, minimum height=5mm] (za) at (-15,-42) {$z_i$};
+  \node[box, minimum width=9mm, minimum height=5mm] (zb) at (15,-42) {$z_j$};
+  \node[box, minimum width=9mm, minimum height=5mm] (zk) at (41,-42) {$z_k$};
+  \node[lbl, align=center] at (41,-33) {autres images\\du lot};
+  \draw[arr] (x) -- node[lbl, left=1mm] {$t$} (a);
+  \draw[arr] (x) -- node[lbl, right=1mm] {$t'$} (b);
+  \draw[arr] (a) -- (fa); \draw[arr] (b) -- (fb); \draw[arr] (fa) -- (za); \draw[arr] (fb) -- (zb);
+  \draw[arr, <->] (za) -- node[lbl, above] {rapprocher} (zb);
+  \draw[arr, <->, dashed] (zb) -- node[lbl, above] {éloigner} (zk);
+\end{tikzpicture}
