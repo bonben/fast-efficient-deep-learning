@@ -22,7 +22,7 @@ aussi calculer les sorties de l'enseignant.</p>
 <p>175 époques, graine 0, précision au dernier epoch. Enseignant : ResNet-14 de largeur 64, 93,26 %.</p>
 <div class=tab><table>
 <tr><th>Élève</th><th>Paramètres</th><th>Seul</th><th>Avec enseignant</th></tr>
-<tr><td>Architecture de la classe (<code>2 3 2</code>)</td><td>37 674</td><td>89,69 %</td><td>90,91 %</td></tr>
+<tr><td>Architecture de la classe (<code>2 3 2</code>), moyenne de 3 graines</td><td>37 674</td><td>89,61 %</td><td>90,87 %</td></tr>
 <tr><td>Un bloc de moins (<code>2 2 2</code>)</td><td>34 922</td><td>89,41 %</td><td>90,26 %</td></tr>
 </table></div>
 <h3>Réglages, sur l'architecture de la classe</h3>
@@ -34,6 +34,7 @@ aussi calculer les sorties de l'enseignant.</p>
 <tr><td>T = 8, alpha = 0,9</td><td>90,84 %</td></tr>
 <tr><td>T = 4, alpha = 0,5</td><td>90,60 %</td></tr>
 </table></div>
+<p>Détail des trois graines : 89,69, 89,73 et 89,40 % seul ; 90,91, 90,80 et 90,89 % avec enseignant. Le gain (+1,3 point) dépasse nettement l'écart entre graines.</p>
 <p>Mesures antérieures, sur trois graines et 30 époques : +2,15 points pour un ResNet-8 de largeur 16,
 +1,01 point pour un ResNet-14 de largeur 16.</p>
 
