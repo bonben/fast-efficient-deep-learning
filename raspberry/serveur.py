@@ -4,6 +4,7 @@ graphs, through onnxruntime, in a separate process with time and memory limits.
 
 Run: python serveur.py   (see README.md in this folder)
 """
+import contextlib
 import hashlib
 import hmac
 import html
@@ -42,10 +43,16 @@ app.config["MAX_CONTENT_LENGTH"] = (MAX_MB + 1) * 1024 * 1024
 wake = threading.Event()
 
 
+@contextlib.contextmanager
 def db():
+    """Une connexion à la base : validée puis fermée en sortie (`with sqlite3.connect()` seul ne ferme pas)."""
     con = sqlite3.connect(DB, timeout=30)
     con.row_factory = sqlite3.Row
-    return con
+    try:
+        with con:
+            yield con
+    finally:
+        con.close()
 
 
 def init_db():

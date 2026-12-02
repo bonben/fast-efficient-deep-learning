@@ -18,6 +18,7 @@ import json
 import os
 import re
 import secrets
+import contextlib
 import sqlite3
 import sys
 import threading
@@ -42,10 +43,16 @@ ONNX_MAX = 64 * 1024 * 1024
 VERROU = threading.Lock()
 
 
+@contextlib.contextmanager
 def base():
+    """Une connexion à la base : validée puis fermée en sortie (`with sqlite3.connect()` seul ne ferme pas)."""
     db = sqlite3.connect(os.path.join(DATA, "suivi.sqlite"), timeout=10)
     db.row_factory = sqlite3.Row
-    return db
+    try:
+        with db:
+            yield db
+    finally:
+        db.close()
 
 
 with base() as db:
