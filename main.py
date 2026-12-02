@@ -75,6 +75,8 @@ def data_loaders(args):
         v2.ToDtype(torch.float32, scale=True),
     ])
     data_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "datasets")
+    # Copy of the official archive on GitHub (same file, same MD5): much faster than the original server.
+    datasets.CIFAR10.url = "https://github.com/bonben/fast-efficient-deep-learning/releases/download/cifar10/cifar-10-python.tar.gz"
     train_data = datasets.CIFAR10(data_path, train=True, download=True, transform=train_tf)
     test_data = datasets.CIFAR10(data_path, train=False, download=True, transform=test_tf)
     train_loader = DataLoader(train_data, batch_size=args.batch_size, shuffle=True, num_workers=args.workers,
