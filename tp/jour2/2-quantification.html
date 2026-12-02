@@ -19,16 +19,16 @@ flottants : le banc l'accepte tel quel.</p>
 <h2>Repères</h2>
 <h3>Largeur des poids</h3>
 <div class=tab><table>
-<tr><th>Poids</th><th>Précision</th><th>Taille des poids</th></tr>
-<tr><td>Flottants, 32 bits</td><td>89,69 %</td><td>145,7 ko</td></tr>
-<tr><td>8 bits</td><td>89,74 %</td><td>36,4 ko</td></tr>
-<tr><td>6 bits</td><td>89,14 %</td><td>27,3 ko</td></tr>
-<tr><td>5 bits</td><td>88,54 %</td><td>22,8 ko</td></tr>
-<tr><td>4 bits</td><td>82,01 %</td><td>18,2 ko</td></tr>
-<tr><td>3 bits</td><td>39,72 %</td><td>13,7 ko</td></tr>
-<tr><td>2 bits</td><td>10,02 %</td><td>9,1 ko</td></tr>
+<tr><th>Poids</th><th>Précision</th><th>Taille des poids</th><th>Latence Pi</th></tr>
+<tr><td>Flottants, 32 bits</td><td>89,69 %</td><td>145,7 ko</td><td>1,52 ms</td></tr>
+<tr><td>8 bits</td><td>89,74 %</td><td>36,4 ko</td><td>0,81 ms</td></tr>
+<tr><td>6 bits</td><td>89,14 %</td><td>27,3 ko</td><td>0,81 ms</td></tr>
+<tr><td>5 bits</td><td>88,54 %</td><td>22,8 ko</td><td>0,81 ms</td></tr>
+<tr><td>4 bits</td><td>82,01 %</td><td>18,2 ko</td><td>0,81 ms</td></tr>
+<tr><td>3 bits</td><td>39,72 %</td><td>13,7 ko</td><td>0,81 ms</td></tr>
+<tr><td>2 bits</td><td>10,02 %</td><td>9,1 ko</td><td>0,81 ms</td></tr>
 </table></div>
-<p>Taille des 36 416 poids des convolutions et de la couche dense, calculée. Fichiers ONNX complets : 159 ko en flottants, 102 ko en 8 bits.</p>
+<p>Taille des 36 416 poids des convolutions et de la couche dense, calculée. Fichiers ONNX complets : 159 ko en flottants, 102 ko en 8 bits. Latence : une image, un cœur, sur la Raspberry Pi 5 ; mesurée en flottants et en 8 bits, identique au 8 bits en dessous (voir les pièges).</p>
 <h3>Variantes</h3>
 <div class=tab><table>
 <tr><th>Variante</th><th>Précision</th></tr>

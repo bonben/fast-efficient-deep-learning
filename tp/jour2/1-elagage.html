@@ -36,15 +36,17 @@ chaque bloc, le réseau devient réellement plus petit. Dans les deux cas, un r�
 <tr><td>Même fraction dans chaque couche (<code>--local</code>)</td><td>10,00 %</td><td>85,86 %</td></tr>
 <tr><td>Au hasard (<code>--criterion random</code>)</td><td>10,00 %</td><td>75,43 %</td></tr>
 </table></div>
+<p>Latence sur la Raspberry Pi après 70 % de poids retirés : 1,52 ms, comme le réseau de départ (1,52 ms). Les zéros sont calculés comme les autres valeurs.</p>
 <h3>Élagage de filtres</h3>
 <div class=tab><table>
-<tr><th>Filtres retirés</th><th>Paramètres</th><th>MAC</th><th>Après</th></tr>
-<tr><td>0 % (réseau de départ)</td><td>37 674</td><td>13,0 M</td><td>89,69 %</td></tr>
-<tr><td>25 %</td><td>29 746</td><td>10,0 M</td><td>88,91 %</td></tr>
-<tr><td>50 %</td><td>21 818</td><td>6,99 M</td><td>87,35 %</td></tr>
-<tr><td>50 %, en 4 étapes</td><td>21 818</td><td>6,99 M</td><td>86,13 %</td></tr>
-<tr><td>50 %, au hasard</td><td>21 818</td><td>6,99 M</td><td>86,31 %</td></tr>
+<tr><th>Filtres retirés</th><th>Paramètres</th><th>MAC</th><th>Après</th><th>Latence Pi</th></tr>
+<tr><td>0 % (réseau de départ)</td><td>37 674</td><td>13,0 M</td><td>89,69 %</td><td>1,52 ms</td></tr>
+<tr><td>25 %</td><td>29 746</td><td>10,0 M</td><td>88,91 %</td><td>1,26 ms</td></tr>
+<tr><td>50 %</td><td>21 818</td><td>6,99 M</td><td>87,35 %</td><td>1,01 ms</td></tr>
+<tr><td>50 %, en 4 étapes</td><td>21 818</td><td>6,99 M</td><td>86,13 %</td><td></td></tr>
+<tr><td>50 %, au hasard</td><td>21 818</td><td>6,99 M</td><td>86,31 %</td><td></td></tr>
 </table></div>
+<p>Latence : une image, un cœur, médiane de 200 inférences sur la Raspberry Pi 5.</p>
 
 <h2>Pistes</h2>
 <div class=piste><h3>1. Courbe précision contre poids non nuls</h3>
