@@ -440,12 +440,17 @@ tb.addEventListener("mouseleave", () => { if (hovered) { hovered = null; show();
 tb.addEventListener("click", ev => { const tr = ev.target.closest("tr"); if (!tr) return; const r = byId(tr.dataset.id); pinned = pinned === r ? null : r; show(); drawChart(); });
 
 function renderAll() { renderStats(); if (!zoomed) view = fullView(); drawChart(); renderTable(); show(); }
+// Les courbes ne sont redemandées que pour les entraînements qui ont bougé ; rien n'est demandé si l'onglet est caché.
+const HIST = {}; let vuLe = 0;
 async function charge() {
-  let d; try { d = await (await fetch("api/runs")).json(); } catch (e) { return; }
+  if (document.hidden && vuLe) return;
+  let d; try { d = await (await fetch("api/runs?depuis=" + (vuLe ? vuLe - 60 : 0))).json(); } catch (e) { return; }
+  d.runs.forEach(r => { if (r.hist) HIST[r.id] = r.hist; else r.hist = HIST[r.id] || []; });
+  vuLe = d.maintenant;
   const pid = pinned && pinned.id, hid = hovered && hovered.id;
   prepare(d); pinned = pid ? byId(pid) : null; hovered = hid ? byId(hid) : null;
   renderAll();
 }
-charge(); setInterval(charge, 10000);
+charge(); setInterval(charge, 10000); document.addEventListener("visibilitychange", () => { if (!document.hidden) charge(); });
 </script>
 </html>

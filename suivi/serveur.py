@@ -177,7 +177,9 @@ def releve_banc():
         time.sleep(15)
 
 
-def liste_runs():
+def liste_runs(depuis=0):
+    """Tous les entraînements. Les courbes (hist) ne sont jointes que pour ceux qui ont bougé depuis `depuis` :
+    le navigateur garde les autres, ce qui évite de renvoyer 1 Mo toutes les 10 s à chaque page ouverte."""
     with base() as db:
         runs = [dict(r) for r in db.execute(
             "SELECT id, groupe, debut, maj, fin, config, params, mac, final, cmd, machine, note, sha256, diff != '' AS modifie FROM run WHERE supprime IS NULL ORDER BY debut")]
@@ -185,13 +187,16 @@ def liste_runs():
         for m in db.execute("SELECT * FROM mesure ORDER BY sid"):  # la dernière mesure d'un même fichier l'emporte
             if m["sha256"] and not (m["etat"] != "done" and m["sha256"] in mesures):
                 mesures[m["sha256"]] = m
-        hist = {}
+        recents = {r["id"] for r in runs if (r["maj"] or 0) >= depuis}
+        hist = {i: [] for i in recents}
         for e in db.execute("SELECT * FROM epoque ORDER BY run, epoque"):
-            hist.setdefault(e["run"], []).append(
-                [e["epoque"], e["train_loss"], e["test_loss"], e["train_acc"], e["test_acc"], e["secondes"]])
+            if e["run"] in hist:
+                hist[e["run"]].append(
+                    [e["epoque"], e["train_loss"], e["test_loss"], e["train_acc"], e["test_acc"], e["secondes"]])
     for r in runs:
         r["config"] = json.loads(r["config"] or "{}")
-        r["hist"] = hist.get(r["id"], [])
+        if r["id"] in recents:
+            r["hist"] = hist[r["id"]]
         r["onnx"] = os.path.isfile(os.path.join(ONNX, r["id"] + ".onnx"))
         m, r["pi"] = mesures.get(r.pop("sha256")), None
         if m:
@@ -453,7 +458,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self.envoi("clé manquante ou fausse", code=403)
             return self.envoi(page("Enseignant", PAGE_PROF.replace("CLE", cle)) if c == "/prof" else etat_groupes())
         if c == "/api/runs":
-            return self.envoi(liste_runs())
+            try:
+                depuis = float(parse_qs(u.query).get("depuis", ["0"])[0])
+            except ValueError:
+                depuis = 0
+            return self.envoi(liste_runs(depuis))
         m = re.fullmatch(r"/api/diff/(\w+)", c)
         if m:
             with base() as db:
