@@ -11,6 +11,7 @@ Tourne sur la machine de l'enseignant, sans dépendance (bibliothèque standard 
 Données dans suivi/data/ : suivi.sqlite, onnx/<id>.onnx, code.txt (code de la classe).
 Lancement : python3 suivi/serveur.py [port]   (8796 par défaut)
 """
+import gzip
 import hashlib
 import hmac
 import html
@@ -289,8 +290,13 @@ class Handler(BaseHTTPRequestHandler):
             corps, type_ = json.dumps(corps), "application/json"
         if isinstance(corps, str):
             corps = corps.encode()
+        compresse = len(corps) > 20000 and "gzip" in self.headers.get("Accept-Encoding", "")
+        if compresse:  # la liste des entraînements pèse 1 Mo, relue toutes les 10 s par chaque navigateur
+            corps = gzip.compress(corps, 5)
         self.send_response(code)
         self.send_header("Content-Type", type_)
+        if compresse:
+            self.send_header("Content-Encoding", "gzip")
         self.send_header("Content-Length", str(len(corps)))
         self.send_header("Cache-Control", "max-age=300" if cache else "no-store")
         self.end_headers()
