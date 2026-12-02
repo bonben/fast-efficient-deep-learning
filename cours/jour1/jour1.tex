@@ -792,6 +792,29 @@ python3.11 main.py --blocks 2 2 2 --widths 64 --separable 0 1 1  # mixte
 \end{frame}
 
 \begin{frame}
+  \frametitle{Exercice 2 : dernier étage du ResNet-18}
+  \centering
+  \scalebox{0.78}{\begin{tikzpicture}[node distance=1.7mm, every node/.append style={minimum height=5mm, font=\footnotesize}]
+    \node[box] (x) {256\x{}8\x{}8};
+    \node[hw, below=of x, minimum width=44mm] (c1) {conv 3\x{}3, 256 vers 512, stride 2};
+    \node[hw, below=of c1, minimum width=44mm] (c2) {conv 3\x{}3, 512 vers 512};
+    \node[box, below=of c2, minimum width=9mm] (a1) {$+$};
+    \node[hw, below=of a1, minimum width=44mm] (c3) {conv 3\x{}3, 512 vers 512};
+    \node[hw, below=of c3, minimum width=44mm] (c4) {conv 3\x{}3, 512 vers 512};
+    \node[box, below=of c4, minimum width=9mm] (a2) {$+$};
+    \node[box, below=of a2] (y) {512\x{}4\x{}4};
+    \node[sw, right=4mm of c1, yshift=-4.5mm, minimum width=24mm, align=center] (sc) {conv 1\x{}1, 256 vers 512\\stride 2};
+    \draw[arr] (x) -- (c1); \draw[arr] (c1) -- (c2); \draw[arr] (c2) -- (a1); \draw[arr] (a1) -- (c3);
+    \draw[arr] (c3) -- (c4); \draw[arr] (c4) -- (a2); \draw[arr] (a2) -- (y);
+    \draw[arr] (x.east) -| (sc.north);
+    \draw[arr] (sc.south) |- (a1.east);
+    \draw[arr] ([yshift=-1mm]a1.south) -| ([xshift=5mm]c3.east) |- (a2.east);
+    \node[lbl, left=3mm of c1.south west, anchor=east] {bloc 1};
+    \node[lbl, left=3mm of c3.south west, anchor=east] {bloc 2};
+  \end{tikzpicture}}
+\end{frame}
+
+\begin{frame}
   \frametitle{Exercice 2 : réponses}
   \begin{enumerate}
     \item Une convolution 3\x{}3 de 256 vers 512 (1\,179\,648), trois de 512 vers 512 ($3 \times 2\,359\,296$),
