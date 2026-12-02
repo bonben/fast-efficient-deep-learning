@@ -358,7 +358,7 @@ function show() {
   const diff = (key, v) => key && DEF[key] !== undefined && String(DEF[key]) !== String(v);
   const last = r.hist[r.hist.length - 1];
   d.innerHTML = `
-    <h2>${esc(r.groupe)} · ${r.id}</h2>
+    <h2>${esc(r.groupe)} · ${r.id} <button id="suppr" style="float:right;font-size:.8rem;font-weight:400">Supprimer</button></h2>
     <div class="note">${nomArch(r)}${aGroupes(c) ? ", convolutions groupées" : ""}${aSep(c) ? ", convolutions séparables" : ""} · ${etat}${b && b.id === r.id ? ` · <span class="ok">plus petit réseau mesuré à 90 %</span>` : ""}${r.modifie ? " · code modifié" : ""}</div>
     ${r.note ? `<div class="note">Note : ${esc(r.note)}</div>` : ""}
     <div class="big">
@@ -385,6 +385,7 @@ function show() {
     <div class="sec">Commande</div>
     <div class="code">${esc(r.cmd)}</div>
     <div class="note">${r.onnx ? `<a href="onnx/${r.id}.onnx">Fichier ONNX</a>` : "Pas encore de fichier ONNX"}${r.modifie ? ` · <a href="api/diff/${r.id}" target="_blank">modifications du code (git diff)</a>` : ""} · lancé le ${new Date(r.debut * 1000).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</div>`;
+  document.getElementById("suppr").addEventListener("click", () => supprime(r));
   if (r.hist.length) {
     document.getElementById("cAcc").append(curveSVG(r, 3, 4, { titre: "Précision (%)", pct: true }));
     document.getElementById("cLoss").append(curveSVG(r, 1, 2, { titre: "Perte", pct: false }));
@@ -395,6 +396,19 @@ function show() {
     a.addEventListener("mouseover", ev => { const t = ev.target.dataset && ev.target.dataset.t; info.textContent = t || ARCH_AIDE; info.classList.toggle("on", !!t); });
     a.addEventListener("mouseleave", () => { info.textContent = ARCH_AIDE; info.classList.remove("on"); });
   }
+}
+
+// --- suppression d'un entraînement (retiré de la page ; le code de la classe est demandé une fois par navigateur)
+async function supprime(r) {
+  if (!confirm(`Supprimer de la page l'entraînement ${r.id} du groupe ${r.groupe} (${fmt(r.params)} paramètres) ?`)) return;
+  let code = null; try { code = localStorage.getItem("effdl-code"); } catch (e) {}
+  if (!code) code = prompt("Code de la classe :");
+  if (!code) return;
+  let rep; try { rep = await fetch("api/supprimer", { method: "POST", body: JSON.stringify({ id: r.id, code: code.trim() }) }); } catch (e) { alert("Serveur injoignable."); return; }
+  if (!rep.ok) { try { localStorage.removeItem("effdl-code"); } catch (e) {} alert(rep.status === 403 ? "Mauvais code de classe." : "Suppression refusée."); return; }
+  try { localStorage.setItem("effdl-code", code.trim()); } catch (e) {}
+  if (pinned === r) pinned = null;
+  shown = null; charge();
 }
 
 // --- tableau

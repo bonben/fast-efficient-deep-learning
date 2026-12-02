@@ -70,6 +70,8 @@ with base() as db:
         for nom in os.listdir(ONNX):
             with open(os.path.join(ONNX, nom), "rb") as f:
                 db.execute("UPDATE run SET sha256=? WHERE id=?", (hashlib.sha256(f.read()).hexdigest(), nom[:-5]))
+    if "supprime" not in [c[1] for c in db.execute("PRAGMA table_info(run)")]:
+        db.execute("ALTER TABLE run ADD COLUMN supprime REAL")  # date du retrait de la page (rien n'est effacé)
 
 
 def code_classe():
@@ -176,7 +178,7 @@ def releve_banc():
 def liste_runs():
     with base() as db:
         runs = [dict(r) for r in db.execute(
-            "SELECT id, groupe, debut, maj, fin, config, params, mac, final, cmd, machine, note, sha256, diff != '' AS modifie FROM run ORDER BY debut")]
+            "SELECT id, groupe, debut, maj, fin, config, params, mac, final, cmd, machine, note, sha256, diff != '' AS modifie FROM run WHERE supprime IS NULL ORDER BY debut")]
         mesures = {}
         for m in db.execute("SELECT * FROM mesure ORDER BY sid"):  # la dernière mesure d'un même fichier l'emporte
             if m["sha256"] and not (m["etat"] != "done" and m["sha256"] in mesures):
@@ -206,6 +208,16 @@ a.btn{display:block;background:var(--panel);border:1px solid var(--rule);border-
 padding:18px 20px;margin:14px 0;text-decoration:none;color:var(--fg)}a.btn b{font-size:1.3rem;display:block}
 a.btn span{color:var(--muted);font-size:.95rem}a.btn:hover{border-color:var(--c)}a{color:var(--p1)}
 p.qr{text-align:center;color:var(--muted);margin-top:28px}p.qr img{width:min(340px,80%);height:auto}
+.fiche h2{font-size:1.2rem;margin:1.8rem 0 .4rem;padding-bottom:.2rem;border-bottom:2px solid var(--p2)}
+.fiche h3{font-size:1.02rem;margin:1.1rem 0 .2rem}.fiche p,.fiche li{line-height:1.5}.fiche ul{padding-left:1.2rem}
+.fiche pre{background:#f1f4f7;border:1px solid var(--rule);border-radius:6px;padding:10px 12px;overflow-x:auto;font-size:.84rem}
+.fiche code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.9em}
+.fiche table{border-collapse:collapse;width:100%;font-size:.92rem;margin:.5rem 0}.fiche .tab{overflow-x:auto}
+.fiche td,.fiche th{padding:5px 8px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap}
+.fiche td:first-child,.fiche th:first-child{text-align:left;white-space:normal}.fiche th{color:var(--muted);font-weight:600}
+.fiche .q{background:var(--panel);border:1px solid var(--rule);border-left:6px solid var(--p1);border-radius:6px;padding:10px 14px;margin:.6rem 0}
+.fiche .piste{background:var(--panel);border:1px solid var(--rule);border-left:6px solid var(--p3);border-radius:6px;padding:4px 14px 8px;margin:.7rem 0}
+.fiche .piege{border-left-color:var(--p7)}
 """
 
 
@@ -215,12 +227,47 @@ def page(titre, corps):
 
 
 def accueil():
+    tp = "".join(f'<a class=btn style="--c:var(--p3)" href="tp/{d}"><b>{nom_tp(d)}</b>'
+                 f'<span>{html.escape(", ".join(t for _, _, t, _ in f))}</span></a>' for d, f in fiches_tp().items())
     return page(TITRE, f"""<h1>{TITRE}</h1><p class=sous>{SOUS_TITRE}</p>
 <a class=btn style="--c:var(--p1)" href="cours"><b>Cours</b><span>Les supports projetés en séance</span></a>
 <a class=btn style="--c:var(--p7)" href="{LIEN_QUIZ}"><b>Quiz</b><span>Répondre aux questions posées pendant le cours</span></a>
 <a class=btn style="--c:var(--p3)" href="resultats"><b>Résultats</b><span>Tous les entraînements de la classe : courbes, architectures, commandes</span></a>
 <a class=btn style="--c:var(--p9)" href="{LIEN_BANC}"><b>Dépôt ONNX</b><span>Mesure sur la Raspberry Pi 5 et classement</span></a>
+{tp}
 <p class=qr><img src="qr.svg" alt="QR code de cette page"><br>{ADRESSE}</p>""")
+
+
+def fiches_tp():
+    """Les fiches de TP : tp/<dossier>/<fiche>.html, dont la première ligne est <!-- Titre | sous-titre -->."""
+    d, r = os.path.join(RACINE, "tp"), {}
+    for dossier in sorted(os.listdir(d)) if os.path.isdir(d) else []:
+        for f in sorted(os.listdir(os.path.join(d, dossier))) if os.path.isdir(os.path.join(d, dossier)) else []:
+            if f.endswith(".html"):
+                chemin = os.path.join(d, dossier, f)
+                with open(chemin, encoding="utf-8") as h:
+                    m = re.match(r"<!--\s*(.*?)\s*\|\s*(.*?)\s*-->", h.readline())
+                r.setdefault(dossier, []).append((f[:-5], chemin, m.group(1) if m else f[:-5], m.group(2) if m else ""))
+    return r
+
+
+def nom_tp(dossier):
+    return "TP " + re.sub(r"([a-z])(\d)", r"\1 \2", dossier)  # jour2 : « TP jour 2 »
+
+
+def page_tp(dossier):
+    items = "".join(f'<a class=btn style="--c:var(--p3)" href="{dossier}/{n}"><b>{html.escape(t)}</b>'
+                    f'<span>{html.escape(st)}</span></a>' for n, _, t, st in fiches_tp().get(dossier, []))
+    return page(nom_tp(dossier), f"<h1>{nom_tp(dossier)}</h1><p class=sous><a href='../'>Retour</a></p>{items}")
+
+
+def page_fiche(dossier, nom):
+    for n, chemin, titre, st in fiches_tp().get(dossier, []):
+        if n == nom:
+            with open(chemin, encoding="utf-8") as h:
+                corps = h.read()
+            return page(titre, f"<h1>{html.escape(titre)}</h1><p class=sous><a href='../{dossier}'>{nom_tp(dossier)}</a>"
+                               f"</p><div class=fiche>{corps}</div>")
 
 
 def page_cours():
@@ -269,6 +316,10 @@ class Handler(BaseHTTPRequestHandler):
         if m:
             p = dict(supports()).get(m.group(1))
             return self.fichier(p, "application/pdf") if p else self.envoi("absent", code=404)
+        m = re.fullmatch(r"/tp/([\w-]+)(?:/([\w-]+))?", c)
+        if m:
+            corps = page_fiche(*m.groups()) if m.group(2) else page_tp(m.group(1)) if m.group(1) in fiches_tp() else None
+            return self.envoi(corps) if corps else self.envoi("absent", code=404)
         if c == "/resultats":
             return self.fichier(os.path.join(ICI, "resultats.html"), "text/html; charset=utf-8")
         if c in ("/prof", "/api/groupes"):
@@ -339,11 +390,20 @@ class Handler(BaseHTTPRequestHandler):
                 groupe = trouve[0]
             run, cle, t = secrets.token_hex(4), secrets.token_hex(8), time.time()
             with VERROU, base() as db:
-                db.execute("INSERT INTO run VALUES(?,?,?,?,?,NULL,?,?,?,NULL,?,?,?,?,NULL)",
+                db.execute("INSERT INTO run VALUES(?,?,?,?,?,NULL,?,?,?,NULL,?,?,?,?,NULL,NULL)",
                            (run, cle, groupe, t, t, json.dumps(d.get("config", {})), int(d.get("params") or 0),
                             int(d.get("mac") or 0), str(d.get("cmd", ""))[:2000], str(d.get("diff", ""))[:300000],
                             str(d.get("machine", ""))[:60], str(d.get("note", ""))[:500]))
             return self.envoi({"id": run, "cle": cle})
+        if u.path == "/api/supprimer":  # bouton de la page Résultats : l'entraînement est masqué, pas effacé
+            code, donne = code_classe(), str(d.get("code", "")).strip().encode()
+            if not (code and hmac.compare_digest(donne, code.encode())) and \
+                    not (cle_prof() and hmac.compare_digest(donne, cle_prof().encode())):
+                return self.envoi({"erreur": "mauvais code de classe"}, code=403)
+            with VERROU, base() as db:
+                n = db.execute("UPDATE run SET supprime=? WHERE id=? AND supprime IS NULL",
+                               (time.time(), str(d.get("id", "")))).rowcount
+            return self.envoi({"ok": True}) if n else self.envoi({"erreur": "run inconnu"}, code=404)
         run = self.run_autorise(str(d.get("id", "")), str(d.get("cle", "")))
         if not run:
             return self.envoi({"erreur": "run inconnu"}, code=403)
