@@ -16,6 +16,7 @@ import hashlib
 import hmac
 import html
 import json
+import math
 import os
 import re
 import secrets
@@ -234,6 +235,7 @@ def accueil():
 <a class=btn style="--c:var(--p1)" href="cours"><b>Cours</b><span>Les supports projetés en séance</span></a>
 <a class=btn style="--c:var(--p7)" href="{LIEN_QUIZ}"><b>Quiz</b><span>Répondre aux questions posées pendant le cours</span></a>
 <a class=btn style="--c:var(--p3)" href="resultats"><b>Résultats</b><span>Tous les entraînements de la classe : courbes, architectures, commandes</span></a>
+<a class=btn style="--c:var(--p3)" href="bilan"><b>Bilan du défi</b><span>Score de la classe au fil du temps, records, frontière précision / paramètres</span></a>
 <a class=btn style="--c:var(--p9)" href="{LIEN_BANC}"><b>Dépôt ONNX</b><span>Mesure sur la Raspberry Pi 5 et classement</span></a>
 {tp}
 <p class=qr><img src="qr.svg" alt="QR code de cette page"><br>{ADRESSE}</p>""")
@@ -269,6 +271,113 @@ def page_fiche(dossier, nom):
                 corps = h.read()
             return page(titre, f"<h1>{html.escape(titre)}</h1><p class=sous><a href='../{dossier}'>{nom_tp(dossier)}</a>"
                                f"</p><div class=fiche>{corps}</div>")
+
+
+P0, PREF = 2_775_434, 25_322  # score de la classe : 0 pour le réseau fourni, 18 pour la référence (grading.py)
+
+
+def score(params):
+    return max(0.0, min(20.0, 18 * math.log(P0 / params) / math.log(P0 / PREF)))
+
+
+def nb(x, d=0):
+    return f"{x:,.{d}f}".replace(",", "\u202f").replace(".", ",")
+
+
+def page_bilan():
+    """Bilan du défi : le score de la classe au fil du temps, et la frontière précision / paramètres."""
+    with base() as db:
+        runs = [dict(r) for r in db.execute(
+            "SELECT id, groupe, fin, config, params, final FROM run WHERE supprime IS NULL AND fin IS NOT NULL "
+            "AND final IS NOT NULL AND params > 0 AND groupe != 'prof' ORDER BY fin")]
+    if not runs:
+        return page("Bilan du défi", "<h1>Bilan du défi</h1><p class=sous><a href='./'>Retour</a></p><p>Aucun entraînement terminé.</p>")
+    jours = ["lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."]
+    heure = lambda t: f"{jours[time.localtime(t).tm_wday]} {time.strftime('%H h %M', time.localtime(t))}"
+    records, mini = [], None
+    for r in runs:  # les records successifs : chaque réseau à 90 % plus petit que tous les précédents
+        if r["final"] >= 0.9 and (mini is None or r["params"] < mini):
+            mini = r["params"]
+            records.append(r)
+    W, H, ml, mr, mt, mb = 720, 300, 40, 14, 14, 34
+    t0, t1 = runs[0]["fin"], max(runs[-1]["fin"], runs[0]["fin"] + 3600)
+    X = lambda t: ml + (t - t0) / (t1 - t0) * (W - ml - mr)
+    Y = lambda v: mt + (20 - v) / 20 * (H - mt - mb)
+    g = []
+    for v in (0, 5, 10, 15, 18, 20):
+        g.append(f'<line x1="{ml}" x2="{W - mr}" y1="{Y(v):.1f}" y2="{Y(v):.1f}" stroke="var(--rule)"'
+                 f'{" stroke-dasharray=\"4 3\"" if v == 18 else ""}/>'
+                 f'<text x="{ml - 6}" y="{Y(v) + 4:.1f}" text-anchor="end">{v}</text>')
+    t = time.mktime(time.localtime(t0)[:4] + (0, 0, 0, 0, -1)) + 3600
+    pas = 7200 if t1 - t0 < 86400 else 21600
+    while t < t1:
+        if (time.localtime(t).tm_hour * 3600) % pas == 0:
+            g.append(f'<line x1="{X(t):.1f}" x2="{X(t):.1f}" y1="{mt}" y2="{H - mb}" stroke="var(--rule)"/>'
+                     f'<text x="{X(t):.1f}" y="{H - mb + 16}" text-anchor="middle">{jours[time.localtime(t).tm_wday]} {time.localtime(t).tm_hour} h</text>')
+        t += 3600
+    if records:
+        d, y = f"M{X(t0):.1f},{Y(0):.1f}", Y(0)
+        for r in records:
+            d += f" H{X(r['fin']):.1f} V{Y(score(r['params'])):.1f}"
+        d += f" H{X(t1):.1f}"
+        g.append(f'<path d="{d}" fill="none" stroke="var(--p1)" stroke-width="2.5"/>')
+        g += [f'<circle cx="{X(r["fin"]):.1f}" cy="{Y(score(r["params"])):.1f}" r="4" fill="var(--p1)"><title>'
+              f'{html.escape(r["groupe"])}, {nb(r["params"])} paramètres</title></circle>' for r in records]
+    courbe = f'<svg viewBox="0 0 {W} {H}" style="width:100%;height:auto;font-size:12px;fill:var(--muted)">{"".join(g)}</svg>'
+
+    # frontière : précision de test contre nombre de paramètres (échelle logarithmique)
+    vus = [r for r in runs if r["final"] >= 0.80]
+    lo, hi = math.log10(min(r["params"] for r in vus) * 0.8), math.log10(max(r["params"] for r in vus) * 1.25)
+    X2 = lambda p_: ml + (math.log10(p_) - lo) / (hi - lo) * (W - ml - mr)
+    Y2 = lambda a: mt + (96 - 100 * a) / 16 * (H - mt - mb)
+    g = []
+    for v in (80, 85, 90, 95):
+        g.append(f'<line x1="{ml}" x2="{W - mr}" y1="{Y2(v / 100):.1f}" y2="{Y2(v / 100):.1f}" '
+                 f'stroke="{"var(--p7)" if v == 90 else "var(--rule)"}"{" stroke-dasharray=\"4 3\"" if v == 90 else ""}/>'
+                 f'<text x="{ml - 6}" y="{Y2(v / 100) + 4:.1f}" text-anchor="end">{v}</text>')
+    for e in range(3, 8):
+        for m in (1, 2, 5):
+            if lo <= math.log10(m * 10 ** e) <= hi:
+                x = X2(m * 10 ** e)
+                etiq = f"{m * 10 ** e // 1000} k" if e < 6 else f"{m * 10 ** (e - 6)} M"
+                g.append(f'<line x1="{x:.1f}" x2="{x:.1f}" y1="{mt}" y2="{H - mb}" stroke="var(--rule)"/>'
+                         f'<text x="{x:.1f}" y="{H - mb + 16}" text-anchor="middle">{etiq}</text>')
+    front, meilleur = [], 0
+    for r in sorted(vus, key=lambda r: (r["params"], -r["final"])):  # à taille croissante, ce qui améliore la précision
+        if r["final"] > meilleur:
+            meilleur = r["final"]
+            front.append(r)
+    ids = {r["id"] for r in front}
+    g += [f'<circle cx="{X2(r["params"]):.1f}" cy="{Y2(r["final"]):.1f}" r="{4 if r["id"] in ids else 2.5}" '
+          f'fill="{"var(--p1)" if r["id"] in ids else "var(--p2)"}"><title>{html.escape(r["groupe"])}, {nb(r["params"])} '
+          f'paramètres, {nb(100 * r["final"], 2)} %</title></circle>' for r in sorted(vus, key=lambda r: r["id"] in ids)]
+    g.append('<path d="' + " ".join(f'{"L" if i else "M"}{X2(r["params"]):.1f},{Y2(r["final"]):.1f}' for i, r in enumerate(front))
+             + '" fill="none" stroke="var(--p1)" stroke-width="1.5"/>')
+    if lo <= math.log10(PREF) <= hi:
+        g.append(f'<line x1="{X2(PREF):.1f}" x2="{X2(PREF):.1f}" y1="{mt}" y2="{H - mb}" stroke="var(--p3)" stroke-dasharray="2 3"/>'
+                 f'<text x="{X2(PREF) + 4:.1f}" y="{mt + 10}" style="fill:var(--p3)">référence, 18 / 20</text>')
+    nuage = f'<svg viewBox="0 0 {W} {H}" style="width:100%;height:auto;font-size:12px;fill:var(--muted)">{"".join(g)}</svg>'
+
+    def archi(r):
+        c = json.loads(r["config"] or "{}")
+        sep = c.get("separable")
+        sep = "tout séparable" if sep is True else "non séparable" if not sep else "séparable par étage " + " ".join(str(int(v)) for v in sep)
+        return (f'blocs {" ".join(map(str, c.get("blocks", [])))}, largeurs {" ".join(map(str, c.get("widths", [])))}, {sep}, '
+                f'{c.get("epochs", "?")} époques' + (", avec enseignant" if c.get("teacher") else "") + (", mixup" if c.get("mixup") else ""))
+    lignes = "".join(f'<tr><td style="white-space:nowrap">{heure(r["fin"])}</td><td>{html.escape(r["groupe"])}</td><td>{nb(r["params"])}</td>'
+                     f'<td>{nb(100 * r["final"], 2)} %</td><td>{nb(score(r["params"]), 1)}</td><td style="text-align:left;white-space:normal">{archi(r)}</td></tr>'
+                     for r in records)
+    groupes = len({r["groupe"] for r in runs})
+    return page("Bilan du défi", f"""<h1>Bilan du défi</h1><p class=sous><a href='./'>Retour</a> · {nb(len(runs))} entraînements terminés,
+{groupes} groupes · score actuel : <b>{nb(score(records[-1]["params"]), 1) if records else "0"} / 20</b></p><div class=fiche>
+<h2>Score de la classe au fil du temps</h2>{courbe}
+<p>Chaque marche est un réseau à 90 % plus petit que tous les précédents. Tirets : 18 / 20, le réseau de référence
+({nb(PREF)} paramètres).</p>
+<h2>Les records successifs</h2><div class=tab><table>
+<tr><th>Heure</th><th>Groupe</th><th>Paramètres</th><th>Précision</th><th>Score</th><th style="text-align:left">Réseau</th></tr>{lignes}</table></div>
+<h2>Précision contre nombre de paramètres</h2>{nuage}
+<p>Un point par entraînement terminé (précision de test à la dernière époque, à partir de 80 %). En foncé et reliés : la
+frontière, c'est-à-dire les réseaux qu'aucun réseau plus petit n'égale. Tirets orange : le seuil de 90 %.</p></div>""")
 
 
 def page_cours():
@@ -326,6 +435,8 @@ class Handler(BaseHTTPRequestHandler):
         if m:
             corps = page_fiche(*m.groups()) if m.group(2) else page_tp(m.group(1)) if m.group(1) in fiches_tp() else None
             return self.envoi(corps) if corps else self.envoi("absent", code=404)
+        if c == "/bilan":
+            return self.envoi(page_bilan())
         if c == "/resultats":
             return self.fichier(os.path.join(ICI, "resultats.html"), "text/html; charset=utf-8")
         if c in ("/prof", "/api/groupes"):
