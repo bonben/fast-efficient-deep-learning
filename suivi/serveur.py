@@ -231,11 +231,14 @@ def page(titre, corps):
 def accueil():
     tp = "".join(f'<a class=btn style="--c:var(--p3)" href="tp/{d}"><b>{nom_tp(d)}</b>'
                  f'<span>{html.escape(", ".join(t for _, _, t, _ in f))}</span></a>' for d, f in fiches_tp().items())
+    # le bilan n'est ouvert à la classe que si le fichier data/bilan_public existe (sinon : clé enseignant)
+    bilan = ('<a class=btn style="--c:var(--p3)" href="bilan"><b>Bilan du défi</b><span>Score de la classe au fil du temps, '
+             'records, frontière précision / paramètres</span></a>') if os.path.exists(os.path.join(DATA, "bilan_public")) else ""
     return page(TITRE, f"""<h1>{TITRE}</h1><p class=sous>{SOUS_TITRE}</p>
 <a class=btn style="--c:var(--p1)" href="cours"><b>Cours</b><span>Les supports projetés en séance</span></a>
 <a class=btn style="--c:var(--p7)" href="{LIEN_QUIZ}"><b>Quiz</b><span>Répondre aux questions posées pendant le cours</span></a>
 <a class=btn style="--c:var(--p3)" href="resultats"><b>Résultats</b><span>Tous les entraînements de la classe : courbes, architectures, commandes</span></a>
-<a class=btn style="--c:var(--p3)" href="bilan"><b>Bilan du défi</b><span>Score de la classe au fil du temps, records, frontière précision / paramètres</span></a>
+{bilan}
 <a class=btn style="--c:var(--p9)" href="{LIEN_BANC}"><b>Dépôt ONNX</b><span>Mesure sur la Raspberry Pi 5 et classement</span></a>
 {tp}
 <p class=qr><img src="qr.svg" alt="QR code de cette page"><br>{ADRESSE}</p>""")
@@ -436,6 +439,11 @@ class Handler(BaseHTTPRequestHandler):
             corps = page_fiche(*m.groups()) if m.group(2) else page_tp(m.group(1)) if m.group(1) in fiches_tp() else None
             return self.envoi(corps) if corps else self.envoi("absent", code=404)
         if c == "/bilan":
+            cle = cle_prof()
+            if not os.path.exists(os.path.join(DATA, "bilan_public")) and not (
+                    cle and hmac.compare_digest(parse_qs(u.query).get("cle", [""])[0].encode(), cle.encode())):
+                return self.envoi(page("Bilan du défi", "<h1>Bilan du défi</h1><p class=sous><a href='./'>Retour</a></p>"
+                                                         "<p>Le bilan sera ouvert jeudi matin.</p>"))
             return self.envoi(page_bilan())
         if c == "/resultats":
             return self.fichier(os.path.join(ICI, "resultats.html"), "text/html; charset=utf-8")
