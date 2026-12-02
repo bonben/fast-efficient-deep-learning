@@ -1,0 +1,93 @@
+<!-- Quantification | Sur combien de bits peut-on écrire les poids du réseau de la classe ? -->
+<div class=q><b>Question.</b> Sur combien de bits peut-on écrire le réseau de la classe sans perdre sa précision, et qu'y gagne-t-on sur la Raspberry Pi ?</div>
+
+<h2>Point de départ</h2>
+<p>Le fichier ONNX du réseau retenu par la classe (<code>RESEAU.onnx</code>, écrit par <code>main.py</code> à côté
+du checkpoint). Aucun entraînement n'est nécessaire : la quantification se fait après coup, en quelques secondes.
+Les repères de cette page sont mesurés sur le réseau du 2 décembre au soir
+(<code>--blocks 2 3 2 --widths 16 --separable 0 1 1</code>, 37 674 paramètres, 89,69 %).</p>
+
+<h2>Amorce</h2>
+<pre>git pull
+python3.11 -m pip install --user onnxruntime
+python3.11 quantize.py RESEAU.onnx                # ecrit RESEAU-int8.onnx
+python3.11 submit.py RESEAU-int8.onnx</pre>
+<p>Les poids deviennent des entiers sur 8 bits, avec une échelle par filtre. Les activations aussi : leurs plages
+sont mesurées sur 500 images d'entraînement (la calibration). Le fichier garde une entrée et une sortie en
+flottants : le banc l'accepte tel quel.</p>
+
+<h2>Repères</h2>
+<h3>Largeur des poids</h3>
+<div class=tab><table>
+<tr><th>Poids</th><th>Précision</th><th>Taille des poids</th></tr>
+<tr><td>Flottants, 32 bits</td><td>89,69 %</td><td>145,7 ko</td></tr>
+<tr><td>8 bits</td><td>89,74 %</td><td>36,4 ko</td></tr>
+<tr><td>6 bits</td><td>89,14 %</td><td>27,3 ko</td></tr>
+<tr><td>5 bits</td><td>88,54 %</td><td>22,8 ko</td></tr>
+<tr><td>4 bits</td><td>82,01 %</td><td>18,2 ko</td></tr>
+<tr><td>3 bits</td><td>39,72 %</td><td>13,7 ko</td></tr>
+<tr><td>2 bits</td><td>10,02 %</td><td>9,1 ko</td></tr>
+</table></div>
+<p>Taille des 36 416 poids des convolutions et de la couche dense, calculée. Fichiers ONNX complets : 159 ko en flottants, 102 ko en 8 bits.</p>
+<h3>Variantes</h3>
+<div class=tab><table>
+<tr><th>Variante</th><th>Précision</th></tr>
+<tr><td>8 bits, une échelle par filtre, minmax, 500 images (l'amorce)</td><td>89,74 %</td></tr>
+<tr><td>8 bits, une échelle par couche</td><td>89,60 %</td></tr>
+<tr><td>4 bits, une échelle par filtre</td><td>82,01 %</td></tr>
+<tr><td>4 bits, une échelle par couche</td><td>38,84 %</td></tr>
+<tr><td>4 bits, première et dernière couches sur 8 bits</td><td>83,36 %</td></tr>
+<tr><td>3 bits, première et dernière couches sur 8 bits</td><td>49,08 %</td></tr>
+<tr><td>8 bits, calibration <code>percentile</code></td><td>89,60 %</td></tr>
+<tr><td>8 bits, calibration <code>entropy</code></td><td>89,74 %</td></tr>
+<tr><td>8 bits, 10 images de calibration</td><td>89,61 %</td></tr>
+<tr><td>8 bits, 2 000 images de calibration</td><td>89,81 %</td></tr>
+</table></div>
+
+<h2>Pistes</h2>
+<div class=piste><h3>1. Jusqu'à combien de bits ?</h3>
+<p>Tracez la précision en fonction du nombre de bits des poids, de 8 à 2. Où est la rupture ? Est-elle au même
+endroit pour un réseau plus large (le ResNet-14 de largeur 64 du premier jour) ? Un petit réseau est-il plus
+fragile qu'un grand ?</p>
+<pre>python3.11 quantize.py RESEAU.onnx --bits 6      # puis 5, 4, 3, 2</pre></div>
+
+<div class=piste><h3>2. Une échelle par filtre ou par couche</h3>
+<p>Avec <code>--per_tensor</code>, tous les filtres d'une couche partagent la même échelle. Combien cela coûte-t-il
+à 8 bits ? À 4 bits ? Regardez la plage des poids de chaque filtre d'une couche (dans Netron, ou avec
+<code>onnx.numpy_helper</code>) : pourquoi les convolutions <i>depthwise</i> souffrent-elles le plus ?</p>
+<pre>python3.11 quantize.py RESEAU.onnx --per_tensor
+python3.11 quantize.py RESEAU.onnx --bits 4 --per_tensor</pre></div>
+
+<div class=piste><h3>3. Calibration : quelle méthode, combien d'images ?</h3>
+<p>La plage de chaque activation est choisie à partir d'images d'entraînement : le minimum et le maximum observés
+(<code>minmax</code>), la plage qui contient 99,999 % des valeurs (<code>percentile</code>), ou celle qui conserve
+le mieux la distribution (<code>entropy</code>). La méthode change-t-elle le résultat ? Et 10 images suffisent-elles ?
+Avec <code>--seed</code>, mesurez aussi la dispersion due au choix des images.</p>
+<pre>python3.11 quantize.py RESEAU.onnx --method percentile
+python3.11 quantize.py RESEAU.onnx --calibration 10 --seed 1</pre></div>
+
+<div class=piste><h3>4. Quelles couches cassent en premier ?</h3>
+<p>À 4 bits ou moins, garder la première convolution et la couche dense sur 8 bits
+(<code>--keep_first_last</code>) change-t-il la précision ? Combien de poids cela représente-t-il ? Peut-on
+combiner : élaguer des filtres avec <code>prune.py --structured</code>, puis quantifier le résultat ?</p>
+<pre>python3.11 quantize.py RESEAU.onnx --bits 4 --keep_first_last</pre></div>
+
+<h2>Pièges</h2>
+<div class="piste piege"><ul>
+<li><b>En dessous de 8 bits, la latence ne baisse pas.</b> Ni le processeur de la Raspberry Pi ni onnxruntime ne
+calculent sur 4 bits. Avec <code>--bits 4</code>, les poids sont arrondis sur 15 niveaux mais restent rangés dans
+des entiers de 8 bits : la précision est celle d'un réseau à 4 bits, la taille du fichier et la latence sont celles
+du réseau à 8 bits. La taille « si les poids étaient stockés sur 4 bits » est calculée et affichée, pas mesurée.</li>
+<li>Le gain mesurable sur la carte est celui du passage des flottants aux entiers de 8 bits : taille et latence.</li>
+<li>La précision affichée par <code>quantize.py</code> est calculée sur le poste, celle du banc sur la Raspberry
+Pi : elles peuvent différer de quelques centièmes de point.</li>
+<li>Seuls les poids changent de largeur avec <code>--bits</code> : les activations restent sur 8 bits.</li>
+</ul></div>
+
+<h2>À rapporter vendredi</h2>
+<ul>
+<li>La question choisie, et la réponse en une phrase.</li>
+<li>Une courbe ou un tableau : bits, échelle (par filtre ou par couche), méthode et nombre d'images de calibration, précision.</li>
+<li>Pour la taille et la latence : ce qui est mesuré sur la Raspberry Pi, et ce qui est calculé.</li>
+<li>Ce qui n'a pas marché, et pourquoi.</li>
+</ul>

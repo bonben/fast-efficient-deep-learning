@@ -193,6 +193,15 @@ The accuracy is printed before pruning, after pruning and after the fine-tuning 
 other training arguments of `main.py`; `--epochs 0` to skip it). The pruned checkpoint can be pruned again,
 exported, quantized. A later training with `main.py --init` would not keep the zeros of an unstructured pruning.
 
+To explore:
+
+| Argument | Effect |
+|---|---|
+| `--steps 4` | reach `--amount` in 4 steps, each followed by a fine-tuning of `--epochs` / 4 epochs |
+| `--criterion random` | remove random weights or filters instead of the smallest ones (a control) |
+| `--local` | unstructured: the same fraction in every layer instead of a ranking over the whole network |
+| `--sensitivity` | prune one layer at a time, without fine-tuning, print the accuracy of each, and stop |
+
 ### 8-bit quantization (`quantize.py`)
 
 ```bash
@@ -204,3 +213,16 @@ Post-training static quantization with onnxruntime: weights and activations beco
 per filter for the weights), the ranges of the activations are measured on 500 training images
 (`--calibration`). No training. The script prints the size and the test accuracy of both files. The quantized
 file keeps a float32 input in [0, 1]: the benchmark accepts it.
+
+To explore:
+
+| Argument | Effect |
+|---|---|
+| `--bits 4` | weights on 2 to 8 bits (writes `RUN_ID-int4.onnx`). Below 8, the weights are rounded to fewer levels but still stored and computed on 8 bits: the accuracy is the one of a 4-bit network, the latency the one of the 8-bit file. The size "if stored on 4 bits" is printed |
+| `--keep_first_last` | with `--bits`: the first convolution and the dense layer stay on 8 bits |
+| `--per_tensor` | one scale per layer for the weights instead of one per filter |
+| `--method` | how the range of the activations is chosen: `minmax` (default), `percentile`, `entropy` |
+| `--calibration 100`, `--seed` | number and choice of the calibration images |
+
+The worksheets of the second day (one per technique: question, starting commands, reference measurements,
+paths to explore) are in `tp/jour2/` and on the course page.
