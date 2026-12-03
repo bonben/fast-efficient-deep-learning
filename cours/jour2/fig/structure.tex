@@ -1,18 +1,27 @@
-% Poids isolés ou filtres entiers : une couche de 6 filtres (lignes), poids retirés en blanc
-\begin{tikzpicture}[x=1mm, y=1mm]
-  \foreach \ox/\titre in {0/Couche entraînée, 46/Élagage de poids, 92/Élagage de filtres} {
-    \node[lbl, font=\footnotesize\bfseries] at (\ox+16,30) {\titre};
+% Poids isolés ou filtres entiers : 6 filtres de 3 kernels et leurs 6 feature maps (dessin du jour 1)
+\begin{tikzpicture}[x=0.7mm, y=0.7mm]
+  \foreach \ox/\titre in {0/Couche entraînée, 68/Élagage de poids, 136/Élagage de filtres} {
+    \node[lbl, font=\footnotesize\bfseries] at (\ox+30,36) {\titre};
+    \draw[arr] (\ox+32,13) -- (\ox+38,13);
   }
-  % couche entraînée
-  \foreach \r in {0,...,5} \foreach \c in {0,...,7} \draw[draw=white, fill=Paired-1, line width=0.5pt] (\c*4,\r*4) rectangle ++(4,4);
-  % poids isolés retirés
-  \foreach \r in {0,...,5} \foreach \c in {0,...,7} \draw[draw=Paired-2, fill=white, line width=0.5pt] (46+\c*4,\r*4) rectangle ++(4,4);
-  \foreach \r/\c in {0/1,0/6,1/3,2/0,2/5,3/2,3/7,4/4,5/1,5/6,1/7,4/0} \draw[draw=white, fill=Paired-1, line width=0.5pt] (46+\c*4,\r*4) rectangle ++(4,4);
-  % filtres entiers retirés
-  \foreach \r in {0,...,5} \foreach \c in {0,...,7} \draw[draw=Paired-2, fill=white, line width=0.5pt] (92+\c*4,\r*4) rectangle ++(4,4);
-  \foreach \r in {1,4,5} \foreach \c in {0,...,7} \draw[draw=white, fill=Paired-1, line width=0.5pt] (92+\c*4,\r*4) rectangle ++(4,4);
-  \node[lbl, rotate=90] at (-3,12) {6 filtres};
-  \node[lbl] at (16,-3) {poids d'un filtre};
-  \node[lbl] at (62,-3) {même forme, des zéros};
-  \node[lbl] at (108,-3) {3 filtres : couche plus étroite};
+  % couche entraînée : 6 filtres, 6 feature maps
+  \foreach \l in {0,1} \foreach \c in {0,1,2} {\filt{\c*10.5}{3+\l*13}{6.5}{draw=hwdark, fill=hwlight, line width=0.5pt}}
+  \foreach \k in {5,...,0} \draw[draw=black, fill=white, line width=0.5pt] (40+\k*1.3,2+\k*1.3) rectangle ++(14,14);
+  \node[lbl] at (15,-4) {6 filtres};
+  \node[lbl] at (50,-4) {6 feature maps};
+  % élagage de poids : les 6 filtres restent, avec des zéros
+  \foreach \l in {0,1} \foreach \c in {0,1,2} {\filt{68+\c*10.5}{3+\l*13}{6.5}{draw=hwdark, fill=hwlight, line width=0.5pt}}
+  \foreach \c/\l/\a/\b in {0/0/0/0, 0/0/1/1, 0/0/2/2, 0/0/2/0, 0/0/0/2, 1/0/1/0, 1/0/0/1, 1/0/2/1, 1/0/1/2, 1/0/2/2,
+                           2/0/0/0, 2/0/1/0, 2/0/2/0, 2/0/1/1, 2/0/0/2, 2/0/2/2, 0/1/1/0, 0/1/2/0, 0/1/0/1, 0/1/2/2, 0/1/1/2,
+                           1/1/0/0, 1/1/1/1, 1/1/2/1, 1/1/0/2, 2/1/0/0, 2/1/2/0, 2/1/0/1, 2/1/1/2, 2/1/2/2, 2/1/1/1}
+    {\zero{68+\c*10.5}{3+\l*13}{6.5}{\a}{\b}}
+  \foreach \k in {5,...,0} \draw[draw=black, fill=white, line width=0.5pt] (108+\k*1.3,2+\k*1.3) rectangle ++(14,14);
+  \node[lbl] at (83,-4) {6 filtres, des zéros};
+  \node[lbl] at (119,-4) {6 feature maps};
+  % élagage de filtres : 3 filtres retirés (pointillés), 3 feature maps
+  \foreach \c/\l in {1/0, 0/1, 2/1} {\filt{136+\c*10.5}{3+\l*13}{6.5}{draw=hwdark, fill=white, line width=0.5pt, densely dashed}}
+  \foreach \c/\l in {0/0, 2/0, 1/1} {\filt{136+\c*10.5}{3+\l*13}{6.5}{draw=hwdark, fill=hwlight, line width=0.5pt}}
+  \foreach \k in {2,1,0} \draw[draw=black, fill=white, line width=0.5pt] (176+\k*1.3,2+\k*1.3) rectangle ++(14,14);
+  \node[lbl] at (151,-4) {3 filtres};
+  \node[lbl] at (186,-4) {3 feature maps};
 \end{tikzpicture}
