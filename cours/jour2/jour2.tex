@@ -107,18 +107,11 @@
 \end{frame}
 
 \begin{frame}
-  \frametitle{Réseau de référence : 25\,322 paramètres}
-  \begin{comparetable}[\small]{l L L}
-    & \thead{Classe : 33\,794} & \thead{Référence : 25\,322} \\
-    \midrule
-    \rowhead{Blocs, dernier étage} & séparables, rétréci & séparables, rétréci \\ \rowrule
-    \rowhead{Raccourci entre étages} & convolution 1\x{}1 & moyenne 2\x{}2 (0 param.) \\ \rowrule
-    \rowhead{Bloc} & deux convolutions séparables & une seule \\ \rowrule
-    \rowhead{Premier étage} & 16 feature maps & 32 feature maps \\ \rowrule
-    \rowhead{Activation} & ReLU & SiLU ($+0{,}7$ point) \\ \rowrule
-    \rowhead{Étiquettes} & dures & lissées \\
-  \end{comparetable}
-  \aside{Référence : recherche automatique (ENSTA, octobre 2026).}
+  \frametitle{Réseau de la classe et réseau de référence}
+  \centering
+  \input{fig/archis.tex}
+  \par\raggedright
+  \aside{Barre : convolution séparable. Vert : raccourci entre étages. \textbf{Classe} : ReLU, 1\,500 époques, 90,32\,\% (1 tirage). \textbf{Référence} : SiLU, étiquettes lissées, 200 époques, 90,01\,\% (7 tirages).}
 \end{frame}
 
 \begin{frame}
@@ -128,11 +121,10 @@
   \nextcol
     \begin{enumerate}
       \item Quelques essais au hasard.
-      \item Un modèle estime la précision partout, avec une incertitude.
-      \item Prochain essai : estimation haute, ou incertitude forte.
+      \item Un modèle estime la précision partout (trait), avec une incertitude (bande) : nulle sur un essai, large loin des essais.
+      \item Prochain essai : là où le haut de la bande est le plus haut.
       \item Entraîner, mettre à jour, recommencer.
     \end{enumerate}
-    \aside{Tous les réglages varient ensemble. Limites : essais en série, bruit entre tirages.}
   \end{figtext}
   \source{Snoek et al., Practical Bayesian Optimization of Machine Learning Algorithms, NeurIPS 2012. Outil : Optuna.}
 \end{frame}

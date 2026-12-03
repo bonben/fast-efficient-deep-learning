@@ -1,16 +1,25 @@
-% Optimisation bayésienne : estimation, incertitude, essais faits et prochain essai (schéma, pas une mesure)
+% Optimisation bayésienne : essais faits, estimation, incertitude, prochain essai (schéma, pas une mesure)
 \begin{tikzpicture}
-  \begin{axis}[width=75mm, height=52mm, xmin=0, xmax=10, ymin=-1.9, ymax=2.9, axis lines=left,
-      xtick=\empty, ytick=\empty, xlabel={un réglage}, ylabel={précision}, samples=120, domain=0:10,
-      label style={font=\footnotesize}, clip=false]
-    \addplot[name path=haut, draw=none] {sin(deg(0.9*x))+0.12*x + 0.75*sqrt(min(abs(x-1),abs(x-2.6),abs(x-4.2),abs(x-9)))};
-    \addplot[name path=bas, draw=none] {sin(deg(0.9*x))+0.12*x - 0.75*sqrt(min(abs(x-1),abs(x-2.6),abs(x-4.2),abs(x-9)))};
+  \begin{axis}[width=80mm, height=58mm, xmin=0, xmax=10.4, ymin=-2.4, ymax=3.6, axis lines=left,
+      xtick=\empty, ytick=\empty, xlabel={valeur du réglage (par exemple le pas d'apprentissage)}, ylabel={précision},
+      samples=140, domain=0:10.2, label style={font=\scriptsize}, clip=false]
+    \addplot[name path=haut, draw=none] {sin(deg(0.9*x))+0.12*x + 0.75*sqrt(min(abs(x-1),abs(x-2.6),abs(x-4.2),abs(x-9.5)))};
+    \addplot[name path=bas, draw=none] {sin(deg(0.9*x))+0.12*x - 0.75*sqrt(min(abs(x-1),abs(x-2.6),abs(x-4.2),abs(x-9.5)))};
     \addplot[fill=Paired-2, draw=none] fill between[of=haut and bas];
     \addplot[Paired-1, line width=1pt] {sin(deg(0.9*x))+0.12*x};
-    \addplot[only marks, mark=*, mark size=1.8pt, black] coordinates {(1,0.903) (2.6,1.031) (4.2,-0.092) (9,1.879)};
-    \draw[Paired-5, dashed, line width=0.8pt] (axis cs:7.3,-1.9) -- (axis cs:7.3,2.6);
-    \node[font=\scriptsize, text=Paired-5, anchor=south] at (axis cs:7.3,2.55) {prochain essai};
-    \node[font=\scriptsize, anchor=west] at (axis cs:0.2,-1.1) {points : essais faits};
-    \node[font=\scriptsize, text=Paired-1, anchor=west] at (axis cs:0.2,-1.6) {trait : estimation, bande : incertitude};
+    \addplot[only marks, mark=*, mark size=2pt, black] coordinates {(1,0.903) (2.6,1.031) (4.2,-0.092) (9.5,1.907)};
+    % essais faits
+    \node[font=\scriptsize, anchor=south] (ef) at (axis cs:1.8,2.5) {essais déjà faits};
+    \draw[line width=0.4pt] (ef.south) -- (axis cs:1.05,1.05); \draw[line width=0.4pt] (ef.south) -- (axis cs:2.55,1.18);
+    % estimation
+    \node[font=\scriptsize, text=Paired-1, anchor=north] (es) at (axis cs:2.6,-1.3) {précision estimée};
+    \draw[Paired-1, line width=0.4pt] (es.north) -- (axis cs:3.4,0.45);
+    % incertitude
+    \draw[{Stealth[length=1.4mm]}-{Stealth[length=1.4mm]}, line width=0.5pt] (axis cs:6.3,-0.91) -- (axis cs:6.3,1.27);
+    \node[font=\scriptsize, anchor=north] at (axis cs:6.3,-1.3) {incertitude};
+    \draw[line width=0.4pt] (axis cs:6.3,-1.3) -- (axis cs:6.3,-0.95);
+    % prochain essai
+    \draw[Paired-5, dashed, line width=0.8pt] (axis cs:8.2,-2.4) -- (axis cs:8.2,2.85);
+    \node[font=\scriptsize\bfseries, text=Paired-5, anchor=south] at (axis cs:8.0,2.85) {prochain essai};
   \end{axis}
 \end{tikzpicture}
