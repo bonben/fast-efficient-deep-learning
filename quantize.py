@@ -43,7 +43,12 @@ def cifar10(train):
 
 
 def session(path):
-    return ort.InferenceSession(path, providers=["CPUExecutionProvider"])
+    # On x86 processors with AVX2 but without VNNI (the machines of the room), the fast 8-bit kernel of
+    # onnxruntime saturates on 16 bits and the accuracy of an int8 file drops by several points.
+    # This option asks for the exact computation: same result as on the Raspberry Pi.
+    options = ort.SessionOptions()
+    options.add_session_config_entry("session.x64quantprecision", "1")
+    return ort.InferenceSession(path, options, providers=["CPUExecutionProvider"])
 
 
 def batch_size(sess):
