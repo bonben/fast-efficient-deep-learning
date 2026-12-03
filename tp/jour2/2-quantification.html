@@ -3,7 +3,7 @@
 
 <h2>Point de départ</h2>
 <p>Le fichier ONNX du réseau retenu par la classe (<code>RESEAU.onnx</code>, écrit par <code>main.py</code> à côté
-du checkpoint). Aucun entraînement n'est nécessaire : la quantification se fait après coup, en quelques secondes.
+du checkpoint). Aucun entraînement n'est nécessaire pour les pistes 1 à 4 : la quantification se fait après coup, en quelques secondes.
 Les repères de cette page sont mesurés sur le réseau du 2 décembre au soir
 (<code>--blocks 2 3 2 --widths 16 --separable 0 1 1</code>, 37 674 paramètres, 89,69 %).</p>
 
@@ -72,6 +72,31 @@ python3.11 quantize.py RESEAU.onnx --calibration 10 --seed 1</pre></div>
 combiner : élaguer des filtres avec <code>prune.py --structured</code>, puis quantifier le résultat ?</p>
 <pre>python3.11 quantize.py RESEAU.onnx --bits 4 --keep_first_last</pre></div>
 
+<div class=piste><h3>5. Réentraîner avec les poids quantifiés (à écrire)</h3>
+<p>À 4 bits, arrondir les poids d'un réseau entraîné coûte 8 points ; à 3 bits, le réseau ne fonctionne plus.
+Peut-on récupérer cette précision en réentraînant quelques époques <i>avec</i> l'arrondi dans le calcul ? Aucun
+outil du dépôt ne le fait : il faut écrire un script, par exemple <code>qat.py</code>, sur le modèle de
+<code>prune.py</code>.</p>
+<ol>
+<li>Charger le checkpoint du réseau (<code>load_model</code> de <code>resnet.py</code>).</li>
+<li>Écrire la fonction qui arrondit un tenseur de poids sur N bits, avec une échelle par filtre
+(quantification uniforme symétrique, vue en cours).</li>
+<li>Faire en sorte que chaque convolution et la couche dense calculent avec leurs poids arrondis, tout en laissant
+passer le gradient vers les poids en flottants : c'est la ligne du cours,
+<code>w + (quantize(w, bits) - w).detach()</code>. Voir <code>torch.nn.utils.parametrize</code>.</li>
+<li>Évaluer tel quel (<code>evaluate</code> de <code>main.py</code>), puis réentraîner 5 époques avec un pas de
+0,01 (<code>train</code> de <code>main.py</code>) et évaluer de nouveau.</li>
+</ol>
+<div class=tab><table>
+<tr><th>Poids</th><th>Arrondis après l'entraînement</th><th>Réentraînés 5 époques avec l'arrondi</th></tr>
+<tr><td>4 bits</td><td>81,54 %</td><td>88,90 %</td></tr>
+<tr><td>3 bits</td><td>38,36 %</td><td>84,64 %</td></tr>
+<tr><td>2 bits</td><td>9,83 %</td><td>64,48 %</td></tr>
+</table></div>
+<p>Repères sur le réseau du 2 décembre (89,69 % en flottants), poids seuls, activations en flottants, graine 0.
+Questions possibles : combien d'époques faut-il ? Quel pas d'apprentissage ? Vaut-il mieux partir du réseau
+entraîné ou entraîner dès le début avec l'arrondi ? Jusqu'où descendre en gardant 88 % ?</p></div>
+
 <h2>Pièges</h2>
 <div class="piste piege"><ul>
 <li><b>En dessous de 8 bits, la latence ne baisse pas.</b> Ni le processeur de la Raspberry Pi ni onnxruntime ne
@@ -82,6 +107,10 @@ du réseau à 8 bits. La taille « si les poids étaient stockés sur 4 bits » 
 <li>La précision affichée par <code>quantize.py</code> est calculée sur le poste, celle du banc sur la Raspberry
 Pi : elles peuvent différer de quelques centièmes de point.</li>
 <li>Seuls les poids changent de largeur avec <code>--bits</code> : les activations restent sur 8 bits.</li>
+<li>Piste 5 : le réseau réentraîné a des poids arrondis mais rangés dans des flottants. Sa précision se mesure sur
+le poste, sa taille se calcule ; il n'y a rien de plus à mesurer sur la Raspberry Pi qu'avec le réseau de départ.</li>
+<li>Piste 5 : les chiffres « arrondis après l'entraînement » diffèrent un peu de ceux de <code>quantize.py</code>
+(81,54 contre 82,01 % à 4 bits), qui quantifie aussi les activations et fusionne les BatchNorm.</li>
 </ul></div>
 
 <h2>À rapporter vendredi</h2>
