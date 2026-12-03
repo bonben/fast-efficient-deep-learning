@@ -8,6 +8,7 @@
 \usepackage{amsmath}
 \usepackage{pgfplots}
 \pgfplotsset{compat=1.18}
+\usepgfplotslibrary{fillbetween}
 \renewcommand{\labname}{TP}
 \lstset{language=Python}
 \newcommand{\x}{$\times$}
@@ -66,6 +67,73 @@
     \end{infobox}
   \end{twocols}
   \aside{15 minutes, trois diapositives au plus. Questions à tous les groupes.}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Bilan du défi : effets mesurés}
+  \begin{comparetable}[\small]{l L}
+    \thead{Levier} & \thead{Effet mesuré sur vos entraînements} \\
+    \midrule
+    \rowhead{Convolutions séparables} & paramètres divisés par 5 à 6, $-2$ à $-4$ points \\ \rowrule
+    \rowhead{Premier étage non séparable} & $+0{,}2$ à $+0{,}5$ point, 20 à 25\,\% de paramètres en plus \\ \rowrule
+    \rowhead{Époques, de 30 à 100} & $+2{,}6$ points (ResNet-8, largeur 16) \\ \rowrule
+    \rowhead{Époques, de 150 à 1\,500} & $0$ à $+0{,}6$ point sans mixup, $+1{,}3$ avec \\ \rowrule
+    \rowhead{Mixup} & $-1{,}2$ à $-4{,}6$ points à 150 époques, 0 à 1\,500 \\ \rowrule
+    \rowhead{Même commande, deux tirages} & écart médian 0,35 point, jusqu'à 1,3 point \\
+  \end{comparetable}
+  \aside{Score : 16,9 / 20. Le séparable : de 5 à 14,5. Tous les autres leviers : 2,4 points.}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Bilan du défi : limites}
+  \begin{twocols}
+    \begin{alertbox}{Un record au niveau du bruit}
+      \begin{itemize}
+        \item 45 entraînements finissent entre 89,5 et 90,5\,\%.
+        \item Le réseau retenu : 89,69 à 89,99\,\% à 150 époques (3 tirages), 90,32\,\% à 1\,500 (1 tirage).
+        \item 360 lectures du jeu de test pour choisir un réseau : le 90\,\% retenu est en partie le plus chanceux.
+      \end{itemize}
+    \end{alertbox}
+  \nextcol
+    \begin{infobox}{Ce que le score ne mesure pas}
+      \begin{itemize}
+        \item Un seul critère : les paramètres. Ni latence, ni mémoire, ni énergie.
+        \item Environ 370 heures de calcul cumulées ; la nuit a rapporté 0,4 point de score.
+        \item Deux réglages peuvent interagir (mixup et époques) : les croiser, pas les tester l'un après l'autre.
+      \end{itemize}
+    \end{infobox}
+  \end{twocols}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Réseau de référence : 25\,322 paramètres}
+  \begin{comparetable}[\small]{l L L}
+    & \thead{Classe : 33\,794} & \thead{Référence : 25\,322} \\
+    \midrule
+    \rowhead{Blocs, dernier étage} & séparables, rétréci & séparables, rétréci \\ \rowrule
+    \rowhead{Raccourci entre étages} & convolution 1\x{}1 & moyenne 2\x{}2 (0 param.) \\ \rowrule
+    \rowhead{Bloc} & deux convolutions séparables & une seule \\ \rowrule
+    \rowhead{Premier étage} & 16 feature maps & 32 feature maps \\ \rowrule
+    \rowhead{Activation} & ReLU & SiLU ($+0{,}7$ point) \\ \rowrule
+    \rowhead{Étiquettes} & dures & lissées \\
+  \end{comparetable}
+  \aside{Référence : recherche automatique (ENSTA, octobre 2026).}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Recherche d'hyperparamètres : optimisation bayésienne}
+  \begin{figtext}[0.5]
+    \input{fig/bayes.tex}
+  \nextcol
+    \begin{enumerate}
+      \item Quelques essais au hasard.
+      \item Un modèle estime la précision partout, avec une incertitude.
+      \item Prochain essai : estimation haute, ou incertitude forte.
+      \item Entraîner, mettre à jour, recommencer.
+    \end{enumerate}
+    \aside{Tous les réglages varient ensemble. Limites : essais en série, bruit entre tirages.}
+  \end{figtext}
+  \source{Snoek et al., Practical Bayesian Optimization of Machine Learning Algorithms, NeurIPS 2012. Outil : Optuna.}
 \end{frame}
 
 % ===========================================================================
@@ -477,7 +545,7 @@ python3.11 main.py --init RUN.pt --epochs 5 --lr 0.01         # fine-tuning
   \begin{twocols}
     \begin{labbox}{Jeudi après-midi et vendredi matin}
       \begin{itemize}
-        \item Une question, une prédiction, un seul changement à la fois.
+        \item Une question, une prédiction, une comparaison où l'on sait ce qui a changé.
         \item Chaque essai porte une \texttt{-{}-note}.
         \item Chaque résultat est mesuré sur la carte : précision, latence, taille du fichier.
         \item Près de 90\,\% : répéter avec une autre graine.

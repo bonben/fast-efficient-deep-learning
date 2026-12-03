@@ -1,0 +1,16 @@
+% Optimisation bayésienne : estimation, incertitude, essais faits et prochain essai (schéma, pas une mesure)
+\begin{tikzpicture}
+  \begin{axis}[width=75mm, height=52mm, xmin=0, xmax=10, ymin=-1.9, ymax=2.9, axis lines=left,
+      xtick=\empty, ytick=\empty, xlabel={un réglage}, ylabel={précision}, samples=120, domain=0:10,
+      label style={font=\footnotesize}, clip=false]
+    \addplot[name path=haut, draw=none] {sin(deg(0.9*x))+0.12*x + 0.75*sqrt(min(abs(x-1),abs(x-2.6),abs(x-4.2),abs(x-9)))};
+    \addplot[name path=bas, draw=none] {sin(deg(0.9*x))+0.12*x - 0.75*sqrt(min(abs(x-1),abs(x-2.6),abs(x-4.2),abs(x-9)))};
+    \addplot[fill=Paired-2, draw=none] fill between[of=haut and bas];
+    \addplot[Paired-1, line width=1pt] {sin(deg(0.9*x))+0.12*x};
+    \addplot[only marks, mark=*, mark size=1.8pt, black] coordinates {(1,0.903) (2.6,1.031) (4.2,-0.092) (9,1.879)};
+    \draw[Paired-5, dashed, line width=0.8pt] (axis cs:7.3,-1.9) -- (axis cs:7.3,2.6);
+    \node[font=\scriptsize, text=Paired-5, anchor=south] at (axis cs:7.3,2.55) {prochain essai};
+    \node[font=\scriptsize, anchor=west] at (axis cs:0.2,-1.1) {points : essais faits};
+    \node[font=\scriptsize, text=Paired-1, anchor=west] at (axis cs:0.2,-1.6) {trait : estimation, bande : incertitude};
+  \end{axis}
+\end{tikzpicture}
