@@ -362,10 +362,10 @@ python3.11 submit.py RUN-int8.onnx               # mesure sur la carte
 \begin{frame}
   \frametitle{Ce que sait un réseau entraîné}
   \begin{textfig}[0.52]
-    Sorties d'un réseau entraîné, pour une photo de la classe Jégo :
+    Sorties d'un réseau entraîné, pour une photo de chat :
     \gap
     \begin{comparetable}[\small]{L r r r}
-      & \thead{Jégo} & \thead{Leroux} & \thead{Dallet} \\
+      & \thead{Chat} & \thead{Chien} & \thead{Bateau} \\
       \midrule
       \rowhead{Étiquette} & 1 & 0 & 0 \\ \rowrule
       \rowhead{Logits $z$} & 5 & 3 & $-2$ \\ \rowrule
@@ -374,7 +374,7 @@ python3.11 submit.py RUN-int8.onnx               # mesure sur la carte
     \end{comparetable}
   \nextcol
     \begin{itemize}
-      \item L'étiquette dit « Jégo ». Le réseau dit aussi « plutôt Leroux que Dallet ».
+      \item L'étiquette dit « chat ». Le réseau dit aussi « plutôt chien que bateau ».
       \item Cette information n'est pas dans l'étiquette, et elle est presque invisible après le softmax.
       \item La \textbf{température} $T$ adoucit la distribution :
     \end{itemize}
